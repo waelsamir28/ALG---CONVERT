@@ -179,12 +179,23 @@ jobs:
           RELEASE_TAG: ${{ github.event.inputs.release_tag || github.ref_name }}
         run: |
           set -euo pipefail
-          mapfile -d '' files < <(find release-assets -type f -print0)
-          if [[ "${#files[@]}" -ne 2 ]]; then
-            printf 'Expected two release files, found %s.\n' "${#files[@]}"
-            find release-assets -maxdepth 3 -type f -print
+          find release-assets -maxdepth 4 -type f -printf '%p (%s bytes)\\n'
+          installer="$(find release-assets -type f -name 'ALG-CONVERT-Setup-x64.exe' -print -quit)"
+          portable="$(find release-assets -type f -name 'ALG-CONVERT-Portable-x64.zip' -print -quit)"
+          if [[ -z "$installer" || -z "$portable" ]]; then
+            echo 'Expected both Windows release files in the downloaded artifacts.'
             exit 1
           fi
-          printf 'Uploading release files:\n'
-          printf ' - %s\n' "${files[@]}"
-          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "${files[@]}" --clobber
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName
+          set +e
+          output="$(gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$installer" "$portable" --clobber 2>&1)"
+          status=$?
+          set -e
+          printf '%s\\n' "$output"
+          if [[ "$status" -ne 0 ]]; then
+            escaped=${output//'%'/'%25'}
+            escaped=${escaped//$'\\r'/'%0D'}
+            escaped=${escaped//$'\\n'/'%0A'}
+            echo "::error file=.github/workflows/windows.yml::$escaped"
+            exit "$status"
+          fi
