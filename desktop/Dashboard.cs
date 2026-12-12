@@ -31,12 +31,14 @@ internal sealed class Dashboard : Window
         startup = request; cli = startup.To != null;
         Title = "ALG-CONVERT"; Width = 1290; Height = 900; MinWidth = 700; MinHeight = 530;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        WindowState = WindowState.Maximized;
         var icon = Path.Combine(AppContext.BaseDirectory,"App.ico");
         Icon = BitmapFrame.Create(new Uri(icon));
         Content = browser;
+        // WPF cannot show a maximized window without activating it. The background
+        // host needs a normal window for WebView2 initialization, then hides it.
         ShowActivated = ShowInTaskbar = !cli && !request.Tray;
-        if (!ShowActivated) Opacity = 0;
+        if (ShowActivated) WindowState = WindowState.Maximized;
+        else Opacity = 0;
         engines = new Engines(files, cli, Notice);
         watcher = new WatchService(Dispatcher, Watch, Notice);
         if (!cli)
@@ -99,6 +101,7 @@ internal sealed class Dashboard : Window
     void Shutdown(int code) {exit = true; Application.Current.Shutdown(code);}
     void Restore()
     {
+        if (!ShowActivated) { ShowActivated = true; WindowState = WindowState.Maximized; }
         ShowInTaskbar = true; Opacity = 1; Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate(); browser.Focus();
