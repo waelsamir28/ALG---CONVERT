@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { ChevronLeft, Palette, X } from 'lucide-react'
-import { extension, targets } from '../lib/formats'
+import { extension, targets, type Ranking } from '../lib/formats'
 import { desktop } from '../lib/native'
 import { type InputFile, type Preset, type Settings } from '../lib/model'
 import { menuItems, WheelFace, type RadialAction } from './WheelFace'
@@ -11,13 +11,13 @@ export function openWheel(x = window.innerWidth / 2, y = window.innerHeight / 2,
   return {x, y, types, files, drag}
 }
 
-export function Radial({wheel, presets, settings, close, toggle, choose, customize}: {
-  wheel: Wheel; presets: Preset[]; settings: Settings; close: () => void; toggle: () => void
+export function Radial({wheel, rank, presets, settings, close, toggle, choose, customize}: {
+  wheel: Wheel; rank: Ranking; presets: Preset[]; settings: Settings; close: () => void; toggle: () => void
   choose: (action: RadialAction) => void; customize: () => void
 }) {
   const anchor = useRef<HTMLDivElement>(null)
   const known = wheel.types.length && wheel.types.every(Boolean)
-  const items = menuItems(wheel.types, !!wheel.more, presets)
+  const items = menuItems(wheel.types, !!wheel.more, presets, rank)
   const source = wheel.files?.length ? `الملفات: ${wheel.files.length}` : wheel.drag ? wheel.types[0]?.toUpperCase() : 'تجربة الصور'
   useEffect(() => {
     const before = document.activeElement as HTMLElement

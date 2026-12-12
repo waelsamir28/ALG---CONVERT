@@ -50,7 +50,7 @@ export function Footer({support, busy, history}: {support: () => void; busy: boo
     <div className="flex items-center gap-2 privacy"><ShieldCheck size={18}/>جميع الملفات تُعالج محليًا على جهازك</div>
     {busy && <button className="text-link working-link" onClick={history}><Clock3 size={16}/>جارٍ التحويل</button>}
     <div className="flex items-center gap-4"><button className="support-link" onClick={support}><Headset size={17}/>الدعم الفني</button>
-      <i className="divider"/><span className="version latin" dir="ltr">v1.1.0</span></div>
+      <i className="divider"/><span className="version latin" dir="ltr">v2.0.0</span></div>
   </div></footer>
 }
 
@@ -142,7 +142,7 @@ export function FormatsModal({close}: {close: () => void}) {
 export function Help({ close, support, radial, shortcut }: { close: () => void; support: boolean; radial: () => void; shortcut: string }) {
   const [copied, setCopied] = useState(false)
   return <Modal title={support ? 'الدعم الفني' : 'المساعدة'} small onClose={close}>
-    <div className="help-logo"><Logo/><span className="muted latin" dir="ltr">v1.1.0</span></div>
+    <div className="help-logo"><Logo/><span className="muted latin" dir="ltr">v2.0.0</span></div>
     {!support && <div className="info-list">
       <div><UploadCloud/><p>اختر الملفات أو أسقطها في النافذة، ثم حدّد الصيغة واضغط «بدء التحويل».</p></div>
       <div><Settings2/><p>اضبط الجودة والأبعاد قبل التحويل، أو احفظ إعداداتك في قالب.</p></div>

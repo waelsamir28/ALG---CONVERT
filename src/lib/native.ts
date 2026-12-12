@@ -1,6 +1,6 @@
 import type { InputFile, SourceFile, NativeFile, Settings, Preset, Tool } from './model'
 import { uid } from './model'
-import { contentType, extension, group, groups, targets, outputChoices, shortTools } from './formats'
+import { contentType, extension, group, groups, targets, outputChoices, shortTools, type Ranking } from './formats'
 import { wheelGeometry, wheelPalette } from './wheel'
 import { emblem, wheelIcons } from './wheelIcons'
 
@@ -23,24 +23,31 @@ export function listen(handler: (event: NativeEvent) => void) {
 export function send(action: string, values: object = {}) {
   if (desktop) view?.postMessage({action, ...values})
 }
-export function rpc<T = string>(action: string, values: object = {}, files?: File[]): Promise<T> {
+export function rpc<T = string>(action: string, values: object = {}, files?: File[], signal?: AbortSignal): Promise<T> {
   if (!desktop || !view) return Promise.reject(new Error('متاح في تطبيق Windows'))
   const id = uid()
   return new Promise((resolve, reject) => {
+    function cleanup() {view!.removeEventListener('message', receive);signal?.removeEventListener('abort',abort)}
+    function abort() {
+      cleanup();send('cancelEngine',{requestId:id})
+      reject(signal?.reason || new DOMException('تم إلغاء العملية','AbortError'))
+    }
     function receive(event: MessageEvent) {
       if (event.data.id !== id) return
-      view!.removeEventListener('message', receive)
+      cleanup()
       if (event.data.error) reject(new Error(event.data.error))
       else resolve(event.data.value)
     }
     view.addEventListener('message', receive)
+    if(signal?.aborted){abort();return}
+    signal?.addEventListener('abort',abort,{once:true})
     if (files) view.postMessageWithAdditionalObjects({action, id, ...values}, files)
     else send(action, {id, ...values})
   })
 }
-export function syncSettings(settings: Settings, presets: Preset[]) {
+export function syncSettings(settings: Settings, presets: Preset[], rank: Ranking) {
   if (!desktop) return
-  const formats = Object.fromEntries(Object.values(groups).flat().map(ext => [ext, targets(ext, 'convert', true)]))
+  const formats = Object.fromEntries(Object.values(groups).flat().map(ext => [ext, rank([ext],targets(ext, 'convert', true))]))
   const actions = Object.fromEntries(Object.keys(formats).map(ext => [ext, shortTools.filter(t => targets(ext,t,true).length)]))
   const layouts = Array.from({length:7},(_,i) => wheelGeometry(settings.wheel,i+2))
   const palette = wheelPalette(settings.wheel, settings.dark)
@@ -61,11 +68,12 @@ export async function readNative(entry: SourceFile): Promise<InputFile> {
   if (!res.ok) throw new Error('تعذّر فتح الملف المحلي.')
   return Object.assign(new File([await res.blob()], entry.name, {type: contentType(extension(entry.name)), lastModified: entry.lastModified}), {token: entry.token})
 }
-export async function saveNative(file: SourceFile, name: string, data: Blob | NativeFile, watch: boolean, temp = false) {
+export type NativeSaveResult = {path:string;undoToken?:string}
+export async function saveNative(file: SourceFile, name: string, data: Blob | NativeFile, watch: boolean, temp = false): Promise<NativeSaveResult | string> {
   const dest = {source:file.token, name, watch, length:data.size, temp}
-  if (!(data instanceof Blob)) return rpc('commit', {...dest, token:data.token})
+  if (!(data instanceof Blob)) return rpc<NativeSaveResult | string>('commit', {...dest, token:data.token})
   const token = await rpc('reserve', dest)
   const result = await fetch(io + token, {method: 'POST', headers:{'Content-Type':'text/plain'}, body:await data.arrayBuffer()})
   if (!result.ok) throw new Error('لم يتم حفظ الملف، تحقّق من مساحة التخزين وأذونات المجلد.')
-  return result.text()
+  return result.json() as Promise<NativeSaveResult | string>
 }

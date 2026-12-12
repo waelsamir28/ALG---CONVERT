@@ -16,24 +16,20 @@ jobs:
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 8.0.x
       - name: Build offline UI
         run: |
-          npm ci
-          node scripts/prepare.mjs
-          npx tsc --noEmit
-          npm run build
+          npm ci && node scripts/prepare.mjs && npx tsc --noEmit && npm run build
       - name: Verify offline converters in Chromium
         run: |
-          npx playwright install chromium
-          node scripts/smoke.mjs
+          npx playwright install chromium && node scripts/smoke.mjs
       - name: Publish self-contained Windows x64
         run: dotnet publish desktop/AlgConvert.csproj -c Release -r win-x64 --self-contained true -o artifacts/win-x64
       - name: Compile Explorer extension
@@ -57,7 +53,7 @@ jobs:
             $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $env:PFX_PASSWORD)
             $sdk = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1).DirectoryName
             New-Item -Type Directory artifacts/identity | Out-Null
-            Copy-Item public/art/alg.png artifacts/identity/Logo.png
+            Copy-Item public/art/brand-square.png artifacts/identity/Logo.png
             [xml]$manifest = Get-Content desktop/shell/AppxManifest.xml -Raw -Encoding utf8
             $manifest.Package.Identity.Publisher = $cert.Subject
             $manifest.Save("$pwd\artifacts\identity\AppxManifest.xml")
@@ -79,14 +75,76 @@ jobs:
           if (!(Test-Path $nsis)) { choco install nsis -y --no-progress }
           Copy-Item README.md artifacts/win-x64/README.md
           node scripts/uninstall.mjs
+          if ($LASTEXITCODE) { throw 'Uninstall file list generation failed' }
           & $nsis /V2 /INPUTCHARSET UTF8 desktop/setup.nsi
           if ($LASTEXITCODE) { throw 'NSIS build failed' }
-          Compress-Archive -Path artifacts/win-x64/* -DestinationPath artifacts/Portable.zip
-      - uses: actions/upload-artifact@v4
+          Compress-Archive -Path artifacts/win-x64/* -DestinationPath artifacts/ALG-CONVERT-Portable-x64.zip
+      - name: Sign installer when a certificate is configured
+        if: github.event_name != 'pull_request'
+        env:
+          PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: |
+          if (!$env:PFX_BASE64) { Write-Warning 'No signing certificate; the installer is unsigned.'; exit 0 }
+          $pfx = Join-Path $env:RUNNER_TEMP 'alg-setup.pfx'
+          try {
+            [IO.File]::WriteAllBytes($pfx,[Convert]::FromBase64String($env:PFX_BASE64))
+            $sdk = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1).FullName
+            & $sdk sign /fd SHA256 /f $pfx /p $env:PFX_PASSWORD artifacts/ALG-CONVERT-Setup-x64.exe
+            if ($LASTEXITCODE) { throw 'Setup signature failed' }
+          } finally { Remove-Item $pfx -Force -ErrorAction SilentlyContinue }
+      - name: Install ALG-CONVERT and check the portable ZIP
+        timeout-minutes: 5
+        run: |
+          try {
+            $setup = Get-Item artifacts/ALG-CONVERT-Setup-x64.exe
+            if ($setup.VersionInfo.ProductName -ne 'ALG-CONVERT') { throw 'Missing installer product name' }
+            $installed = "$env:LOCALAPPDATA\Programs\ALG-CONVERT"
+            if (Test-Path $installed) { throw 'This check requires a clean runner' }
+            $process = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait -PassThru
+            if ($process.ExitCode) { throw "Setup failed ($($process.ExitCode))" }
+            $portable = "$env:RUNNER_TEMP\ALG-CONVERT-Portable"
+            Expand-Archive -LiteralPath artifacts/ALG-CONVERT-Portable-x64.zip -DestinationPath $portable
+            foreach ($file in 'alg-convert.exe','AlgShell.dll','App.ico','wwwroot\index.html') {
+              if ((Get-FileHash "$installed\$file").Hash -ne (Get-FileHash "$portable\$file").Hash) {
+                throw "The installer and the portable ZIP disagree on $file"
+              }
+            }
+            if (!(Test-Path "$env:APPDATA\Microsoft\Windows\SendTo\ALG-CONVERT.lnk")) { throw 'Missing Send To shortcut' }
+          } catch {
+            Write-Host "::error title=Windows packaging::$($_.Exception.Message)"
+            throw
+          }
+      - name: Verify real file conversions with the installed Windows app
+        run: |
+          try {
+            if (!(Test-Path "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe")) {
+              choco install webview2-runtime -y --no-progress
+              if ($LASTEXITCODE) { throw 'WebView2 Runtime installation failed' }
+            }
+            ./scripts/windows-smoke.ps1 -Folder "$env:LOCALAPPDATA\Programs\ALG-CONVERT" -WithTray
+          } catch {
+            Write-Host "::error title=Windows file test::$($_.Exception.Message)"
+            throw
+          }
+      - name: Verify uninstall preserves user files
+        timeout-minutes: 2
+        run: |
+          $installed = "$env:LOCALAPPDATA\Programs\ALG-CONVERT"
+          Set-Content "$installed\user-notes.txt" 'keep me'
+          $process = Start-Process -FilePath "$installed\Uninstall.exe" -ArgumentList '/S' -Wait -PassThru
+          if ($process.ExitCode -or (Test-Path "$installed\alg-convert.exe") -or (Get-Content "$installed\user-notes.txt") -ne 'keep me') {
+            throw 'Unexpected uninstall result'
+          }
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v7
         with:
-          name: ALG-CONVERT-Windows-x64
-          path: |
-            artifacts/Setup.exe
-            artifacts/Portable.zip
+          path: artifacts/ALG-CONVERT-Setup-x64.exe
+          archive: false
           if-no-files-found: error
-          compression-level: 0
+      - name: Upload portable package
+        uses: actions/upload-artifact@v7
+        with:
+          path: artifacts/ALG-CONVERT-Portable-x64.zip
+          archive: false
+          if-no-files-found: error

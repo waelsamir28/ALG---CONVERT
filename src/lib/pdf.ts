@@ -7,13 +7,13 @@ import { contentType, extension } from './formats'
 import { blobOf, canvas, canvasBlob, engineRoot, load, processImage, type Progress } from './processing'
 
 const lib = () => load<typeof import('pdf-lib')>('pdf-lib.js')
-async function openPDF(file: Blob) {
+export async function openPDF(file: Blob) {
   const js = await load<typeof import('pdfjs-dist')>('pdf.min.mjs')
   js.GlobalWorkerOptions.workerSrc = engineRoot + 'pdf.worker.min.mjs'
   return js.getDocument({data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false,
     cMapUrl: engineRoot + 'cmaps/', cMapPacked: true, standardFontDataUrl: engineRoot + 'standard_fonts/'}).promise
 }
-function pages(range: string, max: number) {
+export function pages(range: string, max: number) {
   if (!range.trim()) return Array.from({length: max}, (_, i) => i + 1)
   const result: number[] = []
   for (const part of range.replace(/\s/g, '').split(/[,،]/)) {
@@ -25,7 +25,7 @@ function pages(range: string, max: number) {
   }
   return result
 }
-async function rasterPage(doc: PDFDocumentProxy, index: number, scale = 1.65) {
+export async function rasterPage(doc: PDFDocumentProxy, index: number, scale = 1.65) {
   const page = await doc.getPage(index)
   const viewport = page.getViewport({scale})
   const el = canvas(Math.ceil(viewport.width), Math.ceil(viewport.height))

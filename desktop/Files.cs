@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Cryptography;
 using Microsoft.Web.WebView2.Core;
 
 namespace AlgConvert;
@@ -6,6 +7,8 @@ namespace AlgConvert;
 internal record NativeFile(string Name, string Token, long Size, long LastModified);
 internal record Source(string Path, string? OutputFolder, bool Watched, long Length, DateTime Created, DateTime Modified);
 internal record Destination(Source Input, string Path, bool Overwrite, bool Dates, long Expected, bool Temp);
+internal record NativeSave(string Path, string? UndoToken);
+internal record UndoRecord(string Path, string Backup, string OutputHash);
 
 internal sealed class Files : IDisposable
 {
@@ -66,22 +69,34 @@ internal sealed class Files : IDisposable
         var info = new FileInfo(source.Path);
         return info.Exists && info.Length == source.Length && info.LastWriteTimeUtc == source.Modified;
     }
+    public string Rename(string token,string name)
+    {
+        var source=Get(token);
+        string ext=Util.Ext(name);
+        if(name.Length is 0 or > 210 || name!=Path.GetFileName(name) || name.IndexOfAny(Path.GetInvalidFileNameChars())>=0 ||
+            !Allowed.Contains(ext) || ext!=Util.Ext(source.Path))throw new InvalidDataException("اسم إعادة التسمية أو امتداده غير صالح.");
+        string target=Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source.Path)!,name));
+        if(target.Equals(source.Path,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("اختر اسمًا مختلفًا عن الاسم الحالي.");
+        MoveUnique(source.Path,ref target);
+        inputs.Remove(token);
+        return target;
+    }
 
-    public async Task<string> Commit(JsonElement data)
+    public async Task<object> Commit(JsonElement data)
     {
         var output = Get(data.Text("token"));
         if (!output.Path.StartsWith(Scratch + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             throw new UnauthorizedAccessException();
         var key = Reserve(data);
         var dest = outputs[key]; outputs.Remove(key);
-        string name;
-        await using (var stream = File.OpenRead(output.Path)) name = await Write(stream, dest);
+        object result;
+        await using (var stream = File.OpenRead(output.Path)) result = await Write(stream, dest);
         inputs.Remove(data.Text("token"));
         File.Delete(output.Path);
-        return name;
+        return result;
     }
 
-    async Task<string> Write(Stream data, Destination dest)
+    async Task<object> Write(Stream data, Destination dest)
     {
         var source = dest.Input;
         var target = dest.Path;
@@ -100,7 +115,29 @@ internal sealed class Files : IDisposable
                 File.SetCreationTimeUtc(temporary, source.Created);
                 File.SetLastWriteTimeUtc(temporary, source.Modified);
             }
-            if (dest.Overwrite && Unchanged(source)) File.Replace(temporary, target, null);
+            string? undoToken = null;
+            if (dest.Overwrite && Unchanged(source))
+            {
+                undoToken = Util.Token();
+                string backup = Path.Combine(directory,$".{Path.GetFileName(target)}.alg-{undoToken}.bak");
+                string undoDirectory = Directory.CreateDirectory(Path.Combine(Program.Data,"Undo")).FullName;
+                string record = Path.Combine(undoDirectory,undoToken+".json");
+                await File.WriteAllTextAsync(record,JsonSerializer.Serialize(new UndoRecord(target,backup,""),Util.Json),new UTF8Encoding(false));
+                try
+                {
+                    File.Replace(temporary,target,backup);
+                    File.SetAttributes(backup,File.GetAttributes(backup) | FileAttributes.Hidden);
+                    string hash;
+                    await using (var output=File.OpenRead(target)) hash=Convert.ToHexString(await SHA256.HashDataAsync(output));
+                    await File.WriteAllTextAsync(record,JsonSerializer.Serialize(new UndoRecord(target,backup,hash),Util.Json),new UTF8Encoding(false));
+                }
+                catch
+                {
+                    if(File.Exists(backup)) {File.SetAttributes(backup,File.GetAttributes(backup)&~FileAttributes.Hidden);File.Replace(backup,target,null);}
+                    if(File.Exists(record))File.Delete(record);
+                    throw;
+                }
+            }
             else MoveUnique(temporary, ref target);
             if (dest.Temp) return Register(target).Token;
             if (source.Watched && Unchanged(source))
@@ -109,9 +146,48 @@ internal sealed class Files : IDisposable
                 var archived = Path.Combine(archive, Path.GetFileName(source.Path));
                 MoveUnique(source.Path, ref archived);
             }
-            return target;
+            return new NativeSave(target,undoToken);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
+
+    public async Task Undo(string token)
+    {
+        if(token.Length!=32 || token.Any(c=>!Uri.IsHexDigit(c)))throw new InvalidDataException("رمز التراجع غير صالح.");
+        string undoDirectory=Path.GetFullPath(Path.Combine(Program.Data,"Undo"));
+        string recordPath=Path.Combine(undoDirectory,token+".json");
+        if(!File.Exists(recordPath))throw new FileNotFoundException("انتهت صلاحية نسخة التراجع أو استُخدمت بالفعل.");
+        var record=JsonSerializer.Deserialize<UndoRecord>(await File.ReadAllTextAsync(recordPath),Util.Json) ?? throw new InvalidDataException("ملف التراجع غير صالح.");
+        string path=Path.GetFullPath(record.Path), backup=Path.GetFullPath(record.Backup);
+        string expected=$".{Path.GetFileName(path)}.alg-{token}.bak";
+        if(!Path.GetDirectoryName(backup)!.Equals(Path.GetDirectoryName(path),StringComparison.OrdinalIgnoreCase) || Path.GetFileName(backup)!=expected || !File.Exists(backup))
+            throw new UnauthorizedAccessException("تعذّر العثور على النسخة الاحتياطية.");
+        if(File.Exists(path))
+        {
+            if(record.OutputHash.Length!=64)throw new InvalidDataException("الملف الناتج تغيّر؛ التراجع الآمن غير متاح.");
+            string hash;
+            await using (var current=File.OpenRead(path)) hash=Convert.ToHexString(await SHA256.HashDataAsync(current));
+            if(!hash.Equals(record.OutputHash,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("تغيّر الملف الناتج بعد التحويل، لذلك لم يُستبدل.");
+            File.SetAttributes(backup,File.GetAttributes(backup)&~FileAttributes.Hidden);
+            File.Replace(backup,path,null);
+        }
+        else {File.SetAttributes(backup,File.GetAttributes(backup)&~FileAttributes.Hidden);File.Move(backup,path);}
+        File.Delete(recordPath);
+    }
+    public void DiscardUndo(string token)
+    {
+        if(token.Length!=32 || token.Any(c=>!Uri.IsHexDigit(c)))return;
+        string undoDirectory=Path.GetFullPath(Path.Combine(Program.Data,"Undo"));
+        string recordPath=Path.Combine(undoDirectory,token+".json");
+        if(!File.Exists(recordPath))return;
+        var record=JsonSerializer.Deserialize<UndoRecord>(File.ReadAllText(recordPath),Util.Json);
+        if(record!=null)
+        {
+            string path=Path.GetFullPath(record.Path), backup=Path.GetFullPath(record.Backup);
+            string expected=$".{Path.GetFileName(path)}.alg-{token}.bak";
+            if(Path.GetDirectoryName(backup)!.Equals(Path.GetDirectoryName(path),StringComparison.OrdinalIgnoreCase) && Path.GetFileName(backup)==expected && File.Exists(backup))File.Delete(backup);
+        }
+        File.Delete(recordPath);
     }
 
     public void Connect(CoreWebView2 view)
@@ -139,8 +215,8 @@ internal sealed class Files : IDisposable
                 }
                 else if (args.Request.Method == "POST" && outputs.Remove(token, out var dest))
                 {
-                    var name = await Write(args.Request.Content ?? throw new InvalidDataException(), dest);
-                    args.Response = env.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(name)), 200, "OK", Cors + "Content-Type: text/plain; charset=utf-8\r\n");
+                    var result = await Write(args.Request.Content ?? throw new InvalidDataException(), dest);
+                    args.Response = env.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(result,Util.Json))), 200, "OK", Cors + "Content-Type: application/json; charset=utf-8\r\n");
                 }
                 else throw new UnauthorizedAccessException();
             }

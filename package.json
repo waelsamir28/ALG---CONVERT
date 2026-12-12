@@ -1,7 +1,7 @@
 {
-  "name": "react-vite-tailwind",
+  "name": "alg-convert",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -18,9 +18,11 @@
     "@mlightcad/libredwg-web": "^0.9.11",
     "@mssio/qpdf-wasm": "^0.1.0",
     "@placemarkio/tokml": "^0.4.0",
+    "@rmbg/model-u2netp": "0.0.1",
     "@tesseract.js-data/ara": "^1.0.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tmcw/togeojson": "^7.1.4",
+    "@xmldom/xmldom": "^0.9.12",
     "7z-wasm": "^1.2.0",
     "clsx": "2.1.1",
     "dxf": "^5.3.1",
@@ -32,12 +34,19 @@
     "libheif-js": "^1.23.7",
     "libraw-wasm": "^1.6.0",
     "lucide-react": "^1.90.0",
+    "onnxruntime-web": "1.31.1",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^4.10.38",
+    "postal-mime": "^4.2.1",
     "react": "19.2.6",
     "react-dom": "19.2.6",
+    "shapefile": "^0.6.6",
+    "smol-toml": "^1.9.1",
     "tailwind-merge": "3.4.0",
-    "tesseract.js": "^6.0.1"
+    "tesseract.js": "^6.0.1",
+    "three": "^0.187.0",
+    "webgpu-video-upscaler": "0.1.1",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.1.17",
@@ -45,6 +54,8 @@
     "@types/node": "22.19.17",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
+    "@types/shapefile": "^0.6.4",
+    "@types/three": "^0.187.0",
     "@types/wicg-file-system-access": "^2023.10.7",
     "@vitejs/plugin-react": "5.1.1",
     "playwright": "^1.66.0",
@@ -52,5 +63,10 @@
     "typescript": "5.9.3",
     "vite": "7.3.7",
     "vite-plugin-singlefile": "2.3.0"
+  },
+  "overrides": {
+    "webgpu-video-upscaler": {
+      "onnxruntime-web": "1.31.1"
+    }
   }
 }

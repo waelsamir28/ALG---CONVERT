@@ -1,35 +1,64 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Download, FilePlus2, FolderOpen, Loader2, Plus, RefreshCw, X } from 'lucide-react'
+import { Columns2, ArrowDown, ArrowLeft, ArrowUp, Check, Download, FilePlus2, FolderOpen, Loader2, Pause, Play, Plus, RefreshCw, X } from 'lucide-react'
 import { Modal, IconButton, Select } from './Common'
 import { FileGlyph, ToolIcon } from './Icons'
 import { WheelFace } from './WheelFace'
+import { Comparison } from './Comparison'
 import { OptionsForm } from './Options'
 import { extension, group, newJob, targets, common } from '../lib/formats'
-import { message, sizeLabel, toolDefaults, tools, type SourceFile, type Job, type Preset, type RecordItem, type Settings, type Tool } from '../lib/model'
+import { message, sizeLabel, toolDefaults, tools, type Options, type SourceFile, type Job, type Preset, type RecordItem, type Settings, type Tool } from '../lib/model'
 import { runBatch } from '../lib/batch'
-import { resultsZip } from '../lib/convert'
-import { download } from '../lib/storage'
+import { createBatchControl, resultsZip } from '../lib/convert'
+import { clearRecovery, download, saveRecovery } from '../lib/storage'
 import { desktop, send } from '../lib/native'
 
-export type Session = { tool: Tool; files: SourceFile[]; preset?: Preset; target?: string }
+export type Session = { tool: Tool; files: SourceFile[]; preset?: Preset; target?: string; targets?: string[]; options?: Partial<Options>; recoveryIds?:string[] }
 export function Queue({session, settings, presets, close, choose, finished, notify, drag}: {
   session: Session; settings: Settings; presets: Preset[]; close: () => void; choose: () => void
   finished: (items: RecordItem[]) => void; notify: (text: string) => void; drag: boolean
 }) {
   const { tool, files, preset } = session
-  const [opts, setOpts] = useState({...toolDefaults(tool, settings.strip), ...preset?.options})
+  const [opts, setOpts] = useState({...toolDefaults(tool, settings.strip), ...preset?.options, ...session.options})
   const [presetId, setPresetId] = useState(preset?.id || '')
   const [fixed, setFixed] = useState(preset?.target || session.target)
-  const [jobs, setJobs] = useState<Job[]>(() => files.map(file => newJob(file, tool, fixed, desktop)))
+  const [jobs, setJobs] = useState<Job[]>(() => files.map((file,index) => {
+    const job=newJob(file,tool,session.targets?.[index]||fixed,desktop)
+    return session.recoveryIds?.[index] ? {...job,id:session.recoveryIds[index]} : job
+  }))
+  const [compare, setCompare] = useState<Job>()
   const [working, setWorking] = useState(false)
+  const [paused, setPaused] = useState(false)
   const [zipping, setZipping] = useState(false)
   const count = useRef(files.length)
+  const recoveryWarned = useRef(false)
   const controller = useRef<AbortController>(null)
+  const control = useRef<ReturnType<typeof createBatchControl> | undefined>(undefined)
   useEffect(() => {
     const added = files.slice(count.current).map(file => newJob(file, tool, fixed, desktop))
     count.current = files.length
     if (added.length) setJobs(prev => [...prev, ...added])
   }, [files, fixed, tool])
+
+  const recoverySignature = jobs.map(job => `${job.id}:${job.target}:${job.status === 'done'}`).join('|')
+  useEffect(() => {
+    let active = true
+    const pending = jobs.filter(job => job.status !== 'done' && job.file instanceof File)
+    const clear = () => {void clearRecovery().catch(() => {})}
+    if (desktop || !settings.recover || !pending.length) {clear(); return}
+    const total = pending.reduce((sum,job) => sum+job.file.size,0)
+    if (total > 256*1024**2) {
+      clear()
+      if (!recoveryWarned.current) notify('استعادة الطابور متاحة حتى 256 ميغابايت. أوقف التحويلات الكبيرة أو عطّل الاستعادة من الإعدادات.')
+      recoveryWarned.current = true
+      return
+    }
+    recoveryWarned.current = false
+    const timer = window.setTimeout(() => {
+      void saveRecovery({id:'current',tool,fileIds:pending.map(job => job.id),files:pending.map(job => job.file as File),targets:pending.map(job => job.target),options:opts})
+        .catch(() => {if(active) notify('تعذّر حفظ نسخة استعادة الطابور في تخزين المتصفح.')})
+    },350)
+    return () => {active=false;clearTimeout(timer)}
+  }, [settings.recover,tool,recoverySignature,opts])
 
   const pending = jobs.filter(j => j.status !== 'done')
   const valid = pending.filter(j => j.target)
@@ -40,6 +69,7 @@ export function Queue({session, settings, presets, close, choose, finished, noti
   const merged = tool === 'merge' || tool === 'archive'
   const failed = jobs.filter(j => j.error)
   const progress = Math.round(jobs.reduce((sum,j) => sum + (j.status === 'error' ? 100 : j.progress),0)/Math.max(1,jobs.length))
+  useEffect(() => {if (desktop) send('activityProgress',{percent:working ? progress : -1})}, [working,progress])
   const missing = !valid.some(j => !j.incompatible) || (merged && !!failed.length && valid.length !== pending.length)
   const showPreset = presets.filter(p => choices.includes(p.target))
   const canChange = !working && (!merged || !result.length)
@@ -61,17 +91,22 @@ export function Queue({session, settings, presets, close, choose, finished, noti
     list.splice(to, 0, list.splice(from,1)[0]); setJobs(list)
   }
   const run = async () => {
+    if (tool === 'rename' && !opts.name.trim()) return notify('أدخل اسمًا جديدًا للملف.')
     if (tool === 'protect' && !opts.password.trim()) return notify('أدخل كلمة مرور الملف أولًا.')
     if (tool === 'watermark' && !opts.text.trim()) return notify('أدخل نص العلامة المائية.')
     if (tool === 'extract' && !opts.pages.trim()) return notify('أدخل أرقام الصفحات أو النطاق المطلوب.')
     if (!opts.percent || !opts.w || !opts.h) return notify('يجب أن تكون أبعاد الصورة أكبر من صفر.')
     const signal = (controller.current = new AbortController()).signal
-    setWorking(true)
+    control.current = createBatchControl()
+    setPaused(false); setWorking(true)
     try {
-      const items = await runBatch(jobs, tool, opts, settings, update, signal)
+      const items = await runBatch(jobs, tool, opts, settings, update, signal, false, control.current)
       if (items.length) finished(items)
       if (signal.aborted) notify('تم إيقاف الطابور.')
-    } catch (error) { notify(message(error)) } finally { setWorking(false) }
+    } catch (error) { notify(message(error)) } finally {
+      control.current?.resume(); control.current = undefined
+      setPaused(false); setWorking(false)
+    }
   }
   const get = async (items: RecordItem[]) => {
     const item = items[0]
@@ -84,12 +119,15 @@ export function Queue({session, settings, presets, close, choose, finished, noti
     }
   }
   const hint = failed.length ? `${failed.length} من الملفات تحتاج إلى مراجعة` : !pending.length && result.length ? 'اكتمل التحويل' : ''
-  return <Modal title={tools[tool].title} icon={<ToolIcon tool={tool} size={35}/>} onClose={close} locked={working || zipping} wide footer={jobs.length > 0 && <>
+  return <><Modal title={tools[tool].title} icon={<ToolIcon tool={tool} size={35}/>} onClose={close} locked={working || zipping} wide footer={jobs.length > 0 && <>
     {working ? <>
+      <button className="secondary" onClick={() => {if (control.current?.paused) {control.current.resume();setPaused(false)} else {control.current?.pause();setPaused(true)}}}>
+        {paused ? <Play size={16}/> : <Pause size={16}/>} {paused ? 'استئناف' : 'إيقاف مؤقت'}
+      </button>
       <button className="secondary danger" onClick={() => controller.current?.abort()}>إيقاف التحويل</button>
       <span className="flex items-center gap-2 text-link queue-meter">
         {settings.radial ? <WheelFace appearance={settings.wheel} dark={settings.dark} compact progress={progress}/> : <Loader2 className="animate-spin" size={18}/>}
-        جارٍ التحويل <bdi className="latin">{progress}%</bdi>
+        {paused ? 'متوقف مؤقتًا' : 'جارٍ التحويل'} <bdi className="latin">{progress}%</bdi>
       </span>
     </> : <>
       <button className="secondary" onClick={close}>{result.length ? 'إغلاق' : 'إلغاء'}</button>
@@ -116,12 +154,14 @@ export function Queue({session, settings, presets, close, choose, finished, noti
               </div>
             </div>
             {job.status === 'done' ? <div className="success"><Check size={18}/>{job.target.toUpperCase()}
-              {!merged && <IconButton label="حفظ الناتج" onClick={() => get([job.result!])}>{job.result?.path ? <FolderOpen size={17}/> : <Download size={17}/>}</IconButton>}
+              {!merged && <IconButton label={job.result?.path ? 'فتح موقع الملف' : 'حفظ الناتج'} onClick={() => get([job.result!])}>{job.result?.path ? <FolderOpen size={17}/> : <Download size={17}/>}</IconButton>}
             </div> : job.status === 'working' ? <span className="processing"><progress max={100} value={job.progress}/><bdi>{job.progress}%</bdi></span> : <>
               {merged && formats.length > 0 && <div className="reorder">
                 <IconButton label="تحريك لأعلى" disabled={working || !i} onClick={() => move(i,i-1)}><ArrowUp size={16}/></IconButton>
                 <IconButton label="تحريك لأسفل" disabled={working || i === jobs.length-1} onClick={() => move(i,i+1)}><ArrowDown size={16}/></IconButton>
               </div>}
+              {!working && !job.incompatible && ['jpg','png','webp','avif','bmp','gif'].includes(extension(job.file.name)) &&
+                ['jpg','png','webp','avif','bmp','gif'].includes(job.target) && <IconButton label="مقارنة قبل وبعد" onClick={() => setCompare(job)}><Columns2 size={17}/></IconButton>}
               {!!formats.length && !merged && <><ArrowLeft size={16} className="muted"/>
                 {formats.length === 1 && !job.incompatible ? <bdi className="latin fixed-type">{formats[0].toUpperCase()}</bdi> :
                   <Select latin label={'صيغة ' + job.file.name} value={job.incompatible ? '' : job.target} placeholder={job.incompatible ? 'اختر' : undefined} disabled={working} options={formats} onChange={target => {update([job.id], {target, error: undefined, incompatible:false, status: 'ready'}); setPresetId(''); setFixed(undefined)}}/>}
@@ -144,7 +184,11 @@ export function Queue({session, settings, presets, close, choose, finished, noti
         {types.includes('pdf') && group(current) === 'image' && <p className="queue-tip">ستُحفظ الصفحات في صورة واحدة طويلة.</p>}
         <OptionsForm value={opts} change={setOpts} tool={tool} types={types} target={current || valid[0].target} file={valid[0].file}/>
       </>}
-      {settings.folder && <p className="queue-tip">مجلد الحفظ: <bdi>{settings.folder}</bdi></p>}
+      {result.length === 1 && result[0].path
+        ? <p className="queue-tip">تم الحفظ في: <bdi dir="ltr" className="break-all">{result[0].path}</bdi></p>
+        : settings.folder && <p className="queue-tip">مجلد الحفظ: <bdi>{settings.folder}</bdi></p>}
     </>}
   </Modal>
+  {compare && <Comparison job={compare} options={opts} compress={tool === 'compress'} onChange={setOpts} close={() => setCompare(undefined)}/>}
+  </>
 }

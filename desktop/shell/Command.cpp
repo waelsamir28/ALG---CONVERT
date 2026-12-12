@@ -106,8 +106,11 @@ public:
     }
 };
 
-extern "C" __declspec(dllexport) HRESULT __stdcall DllCanUnloadNow() {return objects == 0 ? S_OK : S_FALSE;}
-extern "C" __declspec(dllexport) HRESULT __stdcall DllGetClassObject(REFCLSID clsid, REFIID iid, void** result) {
+// Keep the SDK's COM declarations intact and export the x64 entry points at link time.
+#pragma comment(linker, "/export:DllCanUnloadNow")
+#pragma comment(linker, "/export:DllGetClassObject")
+STDAPI DllCanUnloadNow() {return objects == 0 ? S_OK : S_FALSE;}
+STDAPI DllGetClassObject(REFCLSID clsid, REFIID iid, void** result) {
     if (clsid != ClassID) return CLASS_E_CLASSNOTAVAILABLE;
     auto factory = new (std::nothrow) Factory;
     if (!factory) return E_OUTOFMEMORY;

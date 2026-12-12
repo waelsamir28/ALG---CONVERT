@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, Check, ChevronLeft, Download, FileCog, FolderOpen, Layers, Loader2, Moon, Pencil, Pin, PinOff, Plus, RotateCcw, Sun, Trash2 } from 'lucide-react'
 import { defaults, message, standard, uid, type Preset, type Settings } from '../lib/model'
 import { audioTargets, imageTargets, outputChoices, videoTargets } from '../lib/formats'
-import { desktop, rpc } from '../lib/native'
+import { desktop, rpc, send } from '../lib/native'
+import { latestRelease } from '../lib/update'
 import { db } from '../lib/storage'
 import { Checkbox, Empty, IconButton, Modal, Select, Switch } from './Common'
 import { FileGlyph, RingIcon } from './Icons'
@@ -75,7 +76,7 @@ function LocalEngines({notify}: {notify: Notify}) {
   return <div>
     <h2>المحركات الإضافية</h2>
     <div className="surface settings-list">
-      {[['office','LibreOffice','لصيغ Office القديمة وللحفاظ على تنسيق المستندات.'],['ffmpeg','FFmpeg','لترميز HEVC وAV1 ومعالجة الوسائط الكبيرة.']].map(([id, title, info]) =>
+      {[['office','LibreOffice','لصيغ Office القديمة وللحفاظ على تنسيق المستندات.'],['ffmpeg','FFmpeg','لترميز الوسائط الكبيرة وضبط الحجم المستهدف وتشغيل Whisper.'],['whisper','Whisper · tiny · نحو 75 MB','تفريغ عربي وإنجليزي محليًا؛ يجهّز FFmpeg أولًا عند الحاجة.']].map(([id, title, info]) =>
         <SettingRow key={id} title={title} info={info}>
           {status[id] ? <span className="success"><Check size={16}/>جاهز</span> : <button className="secondary" disabled={!!busy} onClick={() => prepare(id)}>
             {busy === id ? <Loader2 className="animate-spin" size={15}/> : <Download size={16}/>}تجهيز</button>}
@@ -84,10 +85,55 @@ function LocalEngines({notify}: {notify: Notify}) {
     <p className="note mt-3">يمكن تنزيل هذه المحركات مرة واحدة قبل العمل دون اتصال، أو عند الحاجة إليها. لن تُرفع أي ملفات.</p>
   </div>
 }
+function UpdateSettings({value,change}: {value:Settings; change:(settings:Settings)=>void}) {
+  const [checking,setChecking]=useState(false)
+  const [status,setStatus]=useState('')
+  async function check(signal?:AbortSignal) {
+    setChecking(true)
+    try {
+      const release=await latestRelease(signal)
+      if(signal?.aborted)return
+      setStatus(!release?'لا يوجد إصدار منشور حتى الآن.':release.newer?`يتوفر الإصدار ${release.tag}. تنزيله يدويًا من صفحة الإصدارات.`:'هذا الإصدار هو الأحدث المنشور.')
+    } catch(error) {if(!signal?.aborted)setStatus(message(error))}
+    finally {if(!signal?.aborted)setChecking(false)}
+  }
+  useEffect(()=>{
+    if(!value.autoUpdate)return
+    const controller=new AbortController();void check(controller.signal)
+    return ()=>controller.abort()
+  },[value.autoUpdate])
+  function releases() {
+    const url='https://github.com/waelsamir28/ALG---CONVERT/releases'
+    if(desktop)send('openReleases')
+    else window.open(url,'_blank','noopener,noreferrer')
+  }
+  return <div>
+    <h2>التحديثات</h2>
+    <div className="surface settings-list">
+      <SettingRow title="التحقق عند فتح صفحة الإعدادات" info="يفحص رقم الإصدار فقط؛ لا ينزّل البرنامج ولا يثبّته تلقائيًا.">
+        <Switch checked={value.autoUpdate} label="التحقق من الإصدارات الجديدة" onChange={autoUpdate=>change({...value,autoUpdate})}/>
+      </SettingRow>
+      <div className="setting-row"><span>{status || 'الإصدار الحالي 2.0.0'}</span>
+        <div className="flex items-center gap-2">
+          <button className="secondary" disabled={checking} onClick={()=>void check()}>{checking?'جارٍ الفحص…':'تحقق الآن'}</button>
+          <button className="text-link" onClick={releases}>الإصدارات</button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
 export function Preferences({value: v, change, notify, help, customize}: {value: Settings; change: (s: Settings) => void; notify: Notify; help: () => void; customize: () => void}) {
   const [reset, setReset] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const update = (partial: Partial<Settings>) => change({...v,...partial})
+  async function notifications(enabled: boolean) {
+    if (enabled && !desktop && 'Notification' in window && Notification.permission === 'default') {
+      const permission = await Notification.requestPermission()
+      if (permission !== 'granted') notify('يمكنك إظهار إشعارات النظام لاحقًا من إعدادات المتصفح. سيظل التنبيه داخل التطبيق يعمل.')
+    }
+    update({notifications:enabled})
+  }
   async function folder() {
     try {
       if (desktop) {
@@ -118,8 +164,13 @@ export function Preferences({value: v, change, notify, help, customize}: {value:
             <ChevronLeft size={19} className="ms-auto"/>
           </button>
           <SettingRow title="مفتاح الاختصار"><Select latin label="مفتاح الاختصار" disabled={!v.radial} value={v.shortcut} options={{Ctrl:'Ctrl', Alt:'Alt', Shift:'Shift'}} onChange={shortcut => update({shortcut:shortcut as Settings['shortcut']})}/></SettingRow>
-          <SettingRow title="التحويلات المتزامنة" info="قلّل العدد عند تحويل ملفات كبيرة."><Select label="التحويلات المتزامنة" options={['1','2','3','4','6','8']} value={String(v.concurrency)} onChange={num => update({concurrency: +num})}/></SettingRow>
-          {desktop && <SettingRow title="الاستمرار في شريط المهام عند الإغلاق"><Switch checked={v.tray} label="العمل في الخلفية" onChange={tray => update({tray})}/></SettingRow>}
+          <SettingRow title="التحويلات المتزامنة" info="الحد الأقصى للمهام التي تعمل معًا."><Select label="التحويلات المتزامنة" options={['1','2','3','4','6','8']} value={String(v.concurrency)} onChange={num => update({concurrency: +num})}/></SettingRow>
+          <SettingRow title="ضبط الحمل تلقائيًا" info="يخفض التوازي للملفات الكبيرة وفق الذاكرة المتاحة."><Switch checked={v.adaptive} label="ضبط الحمل تلقائيًا" onChange={adaptive => update({adaptive})}/></SettingRow>
+          <SettingRow title="ترتيب صيغ الدائرة حسب الاستخدام" info="ترتيب محلي من سجل التحويلات فقط."><Switch checked={v.smartWheel} label="ترتيب الصيغ حسب سجل الاستخدام" onChange={smartWheel => update({smartWheel})}/></SettingRow>
+          {desktop && <>
+            <SettingRow title="نافذة التقدم العائمة" info="نافذة صغيرة تظهر فوق التطبيقات أثناء التحويل."><Switch checked={v.floating} label="نافذة التقدم العائمة" onChange={floating => update({floating})}/></SettingRow>
+            <SettingRow title="الاستمرار في شريط المهام عند الإغلاق"><Switch checked={v.tray} label="العمل في الخلفية" onChange={tray => update({tray})}/></SettingRow>
+          </>}
         </div>
       </div>
       <div>
@@ -131,6 +182,9 @@ export function Preferences({value: v, change, notify, help, customize}: {value:
           </SettingRow>
           <SettingRow title="إزالة البيانات الوصفية" info="إزالة EXIF وموقع التصوير من الصور والوسائط عند التصدير."><Switch checked={v.strip} label="إزالة البيانات الوصفية" onChange={strip => update({strip})}/></SettingRow>
           <SettingRow title="حفظ سجل التحويلات" info={desktop ? 'تذكّر مسارات النتائج محليًا.' : 'حفظ نسخة من النتائج داخل المتصفح على جهازك.'}><Switch checked={v.saveHistory} label="حفظ سجل التحويلات" onChange={saveHistory => update({saveHistory})}/></SettingRow>
+          <SettingRow title="إشعار عند اكتمال التحويل" info="إشعار نظام اختياري؛ يتطلب إذن المتصفح عند استخدام الويب."><Switch checked={v.notifications} label="إشعارات اكتمال التحويل" onChange={notifications}/></SettingRow>
+          <SettingRow title="صوت عند اكتمال التحويل"><Switch checked={v.sound} label="صوت اكتمال التحويل" onChange={sound => update({sound})}/></SettingRow>
+          {!desktop && <SettingRow title="استعادة طابور التحويل" info="حفظ محلي للملفات المعلّقة في تخزين المتصفح (حتى 256 MB)."><Switch checked={v.recover} label="استعادة طابور التحويل" onChange={recover => update({recover})}/></SettingRow>}
           {desktop ? <>
             <SettingRow title="الحفاظ على تاريخ الإنشاء والتعديل"><Switch checked={v.keepDates} label="الحفاظ على التاريخ" onChange={keepDates => update({keepDates})}/></SettingRow>
             <SettingRow title="استبدال الملف الأصلي" info="فقط عند تطابق المسار والاسم والصيغة."><Switch checked={v.overwrite} label="استبدال الملف الأصلي" onChange={overwrite => overwrite ? setConfirm(true) : update({overwrite})}/></SettingRow>
@@ -138,6 +192,7 @@ export function Preferences({value: v, change, notify, help, customize}: {value:
         </div>
       </div>
       {desktop && <LocalEngines notify={notify}/>}
+      <UpdateSettings value={v} change={change}/>
     </div>
     <div className="mt-6"><button className="text-link" onClick={help}><RingIcon size={17}/>حول ALG-CONVERT والدعم الفني</button></div>
     {(reset || confirm) && <Modal title={reset ? 'استعادة الإعدادات الافتراضية؟' : 'استبدال الملفات الأصلية؟'} small onClose={() => {setReset(false);setConfirm(false)}} footer={<>
