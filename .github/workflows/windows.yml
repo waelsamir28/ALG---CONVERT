@@ -173,6 +173,12 @@ jobs:
         with:
           name: ALG-CONVERT-Portable-x64.zip
           path: release-assets
+          skip-decompress: true
+      - name: Verify release files are present
+        run: |
+          test -s release-assets/ALG-CONVERT-Setup-x64.exe
+          test -s release-assets/ALG-CONVERT-Portable-x64.zip
+          find release-assets -maxdepth 1 -type f -printf '%f (%s bytes)\n'
       - name: Attach downloads to GitHub Release
         uses: softprops/action-gh-release@v3
         with:
