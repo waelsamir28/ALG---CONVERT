@@ -110,7 +110,7 @@ async function picture({file, ext, to, opts: o, isRaw, compress}) {
       const k = 256 / Math.max(w, h)
       w = Math.max(1, Math.round(w*k)); h = Math.max(1, Math.round(h*k))
     }
-    const out = o.rotate % 180 ? canvas(h, w) : canvas(w, h)
+    let out = o.rotate % 180 ? canvas(h, w) : canvas(w, h)
     const ctx = out.getContext('2d', {willReadFrequently: o.removeBg || to === 'svg'})
     ctx.imageSmoothingQuality = 'high'
     ctx.translate(out.width / 2, out.height / 2)
@@ -119,43 +119,63 @@ async function picture({file, ext, to, opts: o, isRaw, compress}) {
     if (o.gray) ctx.filter = 'grayscale(100%)'
     ctx.drawImage(src, r === 'crop' ? x : 0, r === 'crop' ? y : 0, w0, h0, -w/2, -h/2, w, h)
     ctx.resetTransform()
-    if (o.removeBg) cutout(ctx, out.width, out.height, o.tolerance)
+    ctx.filter = 'none'
+    if (o.removeBg && o.cutoutAI) await (await import('./vision.js')).isolate(out)
+    else if (o.removeBg) cutout(ctx, out.width, out.height, o.tolerance)
     if (['jpg','bmp'].includes(to)) {
       ctx.globalCompositeOperation = 'destination-over'
       ctx.fillStyle = '#fff'
       ctx.fillRect(0, 0, out.width, out.height)
     }
-    progress(65)
+    if (o.upscale === 2 || o.upscale === 4) {
+      out = await (await import('./vision.js')).restore(out,o.upscale,canvas,progress)
+    } else progress(65)
     if (to === 'svg') {
       const tracer = (await load('trace.js')).default
       const pixels = ctx.getImageData(0, 0, out.width, out.height)
       return new Blob([tracer.imagedataToSVG(pixels, {numberofcolors: 16, pathomit: 8, roundcoords: 2})])
     }
     const mime = {jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp'}[to]
-    if (mime && !o.dpi && !(compress && to === 'png') && (o.strip || !['jpg', 'png', 'webp'].includes(ext))) {
-      const result = await out.convertToBlob({type: mime, quality: o.quality/100})
-      if (result.type === mime) return result
-    }
-    const m = await imageEngine()
-    const input = await bytes(await out.convertToBlob())
-    const source = !o.strip && ['jpg', 'png', 'webp'].includes(ext) ? await bytes(file) : null
-    return m.ImageMagick.read(input, im => {
-      if (source) m.ImageMagick.read(source, other => {
-        for (const name of other.profileNames) {
-          const profile = other.getProfile(name)
-          if (profile) im.setProfile(profile)
-        }
-      })
-      if (o.strip) im.strip()
-      im.quality = o.quality
-      if (o.dpi) im.density = new m.Density(o.dpi)
-      if (compress && to === 'png') {
-        const quant = new m.QuantizeSettings()
-        quant.colors = Math.max(16, Math.round(o.quality * 2.56))
-        im.quantize(quant)
+    const profile = !o.strip && ['jpg','png','webp'].includes(ext)
+    const simple = mime && !o.dpi && !profile && !(compress && to === 'png')
+    let input, source
+    async function encode(quality) {
+      if (simple) {
+        const result = await out.convertToBlob({type:mime, quality:quality/100})
+        if (result.type === mime) return result
       }
-      return im.write(to.toUpperCase(), data => new Blob([data.slice()]))
-    })
+      const m = await imageEngine()
+      input ??= await bytes(await out.convertToBlob())
+      if (profile) source ??= await bytes(file)
+      return m.ImageMagick.read(input, im => {
+        if (source) m.ImageMagick.read(source, other => {
+          for (const name of other.profileNames) {
+            const profile = other.getProfile(name)
+            if (profile) im.setProfile(profile)
+          }
+        })
+        if (o.strip) im.strip()
+        im.quality = quality
+        if (o.dpi) im.density = new m.Density(o.dpi)
+        if (compress && to === 'png') {
+          const quant = new m.QuantizeSettings()
+          quant.colors = Math.max(16, Math.round(quality * 2.56))
+          im.quantize(quant)
+        }
+        return im.write(to.toUpperCase(), data => new Blob([data.slice()]))
+      })
+    }
+    const budget = o.maxMB*1024**2
+    if (!(budget > 0) || !['jpg','webp'].includes(to)) return encode(o.quality)
+    let low = 1, high = 100, best
+    while (low <= high) {
+      const mid = (low+high) >> 1
+      const candidate = await encode(mid)
+      if (candidate.size <= budget) { best = candidate; low = mid+1 }
+      else high = mid-1
+    }
+    if (!best) throw Error('الحجم المطلوب صغير جدًا. قلّل أبعاد الصورة أو ارفع الحجم المستهدف.')
+    return best
   }
 }
 

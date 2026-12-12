@@ -68,9 +68,21 @@ try {
         throw 'Arabic text changed during the DOCX round trip.'
     }
     Copy-Item -LiteralPath (Join-Path $Folder 'wwwroot\samples\guide.pdf') -Destination (Join-Path $temp 'guide.pdf')
+    Invoke-Conversion 'guide.pdf' docx
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $package = [IO.Compression.ZipFile]::OpenRead((Join-Path $temp 'guide.docx'))
+    try {
+        $entry = $package.GetEntry('word/document.xml')
+        if (!$entry) { throw 'PDF-to-Word omitted the main document.' }
+        $reader = [IO.StreamReader]::new($entry.Open())
+        try { [xml]$word = $reader.ReadToEnd() } finally { $reader.Dispose() }
+        if ($word.GetElementsByTagName('body','http://schemas.openxmlformats.org/wordprocessingml/2006/main').Count -ne 1) {
+            throw 'PDF-to-Word produced an invalid Word document.'
+        }
+    } finally { $package.Dispose() }
     Invoke-Conversion 'guide.pdf' txt
     if ([IO.File]::ReadAllText((Join-Path $temp 'guide.txt')).Trim().Length -le 30) { throw 'Missing PDF text.' }
-    Write-Output 'Passed: Arabic text to DOCX and back, PDF to text.'
+    Write-Output 'Passed: Arabic text to DOCX and back, PDF to editable DOCX, and PDF to text.'
 
     [IO.File]::WriteAllText((Join-Path $temp 'broken.png'), 'not an image')
     Invoke-Conversion 'broken.png' jpg 1

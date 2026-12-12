@@ -5,7 +5,7 @@ import { extension, group, targets } from '../lib/formats'
 import { desktop, readNative } from '../lib/native'
 import { Checkbox, Select } from './Common'
 
-const needed: Tool[] = ['resize','rotate','pixel','crop','cutout','ocr','extract','watermark','protect','frame','trim','compress']
+const needed: Tool[] = ['rename','word','transcribe','upscale','resize','rotate','pixel','crop','cutout','ocr','extract','watermark','protect','frame','trim','compress']
 function PreviewRegion({file, value: v}: {file: SourceFile; value: Options}) {
   const [url, setUrl] = useState('')
   useEffect(() => {
@@ -26,11 +26,13 @@ export function OptionsForm({value: v, change, tool, types, target, file, preset
   value: Options; change: (next: Options) => void; tool: Tool; types: string[]; target: string; file?: SourceFile; preset?: boolean
 }) {
   const kind = group(target)
-  const images = kind !== 'archive' && (types.some(t => group(t) === 'image') || (preset && kind === 'image'))
-  const media = kind !== 'archive' && (types.some(t => ['audio','video'].includes(group(t))) || (preset && ['audio','video'].includes(kind)))
-  const pdf = types.includes('pdf') || ['extract','merge','long'].includes(tool)
+  const images = tool !== 'rename' && kind !== 'archive' && (types.some(t => group(t) === 'image') || (preset && kind === 'image'))
+  const media = tool !== 'rename' && kind !== 'archive' && (types.some(t => ['audio','video'].includes(group(t))) || (preset && ['audio','video'].includes(kind)))
+  const pdf = tool !== 'rename' && (types.includes('pdf') || ['extract','merge','long'].includes(tool))
   const office = types.length > 0 && types.every(t => ['docx','odt','rtf','txt','xlsx','xls','xlsb','xlsm','ods','csv'].includes(t)) && ['pdf','txt','rtf','docx','odt','html','epub','xls','xlsx','csv','ods'].includes(target)
-  const quality = (images || media || (pdf && kind === 'image')) && !['ocr', 'trace'].includes(tool)
+  const speech = media && target === 'txt'
+  const sizeTarget = (images && ['jpg','webp'].includes(target)) || (media && ['mp4','mov','mkv','webm','mp3','aac','m4a','opus'].includes(target))
+  const quality = !speech && !(sizeTarget && v.maxMB) && (images || media || (pdf && kind === 'image')) && !['ocr', 'trace'].includes(tool)
   const range = tool === 'extract' || (pdf && !['split','pdfCompress','compress','protect'].includes(tool))
   const [open, setOpen] = useState(!!preset || needed.includes(tool))
   const update = (partial: Partial<Options>) => change({...v, ...partial})
@@ -53,8 +55,15 @@ export function OptionsForm({value: v, change, tool, types, target, file, preset
       {tool === 'watermark' && <label className="field">نص العلامة المائية<input value={v.text} maxLength={120} placeholder="مثال: للاستخدام الداخلي" onChange={e => update({text: e.target.value})}/></label>}
       {tool === 'ocr' && <label className="field">لغة النص<Select label="لغة النص" options={{'ara+eng':'العربية والإنجليزية', ara:'العربية', eng:'الإنجليزية'}} value={v.lang} onChange={lang => update({lang})}/></label>}
       {range && <label className="field">{tool === 'merge' ? 'ترتيب الصفحات بعد الدمج' : 'نطاق الصفحات وترتيبها'}<input placeholder={tool === 'extract' ? 'مثال: 3,1-2,5' : 'كل الصفحات أو مثال: 3,1-2,5'} dir="auto" value={v.pages} onChange={e => update({pages: e.target.value})}/></label>}
+      {pdf && target === 'docx' && <label className="field">تخطيط Word<Select label="تخطيط Word" value={v.wordMode}
+        options={{editable:'نص وجداول وصور قابلة للتحرير', visual:'مطابقة الصفحات كصور ثابتة', plain:'نص فقط'}} onChange={wordMode => update({wordMode:wordMode as Options['wordMode']})}/>
+        <span className="muted">{v.wordMode === 'visual' ? 'يحافظ على شكل الصفحات دون إمكانية تحرير النص.' : 'قد يختلف ترتيب الأعمدة والجداول المعقّدة. للصفحات الممسوحة استخدم OCR لاستخراج النص.'}</span></label>}
+      {sizeTarget && <div>{num('maxMB','الحجم المستهدف لكل ملف (MB)', 100000, 0, 'اختياري')}
+        {v.maxMB > 0 && <p className="queue-tip">{media ? 'نضبط معدّل البت حسب مدة المقطع. الحجم النهائي تقريبي ولا يتم قص الفيديو للوصول إليه.' : 'نختار أعلى جودة ممكنة ضمن الحجم المحدد.'}</p>}</div>}
       {quality && qualityField}
       {images && tool !== 'ocr' && <>
+        {['jpg','png','webp'].includes(target) && <label className="field">تحسين الدقة محليًا<Select label="تحسين الدقة" value={String(v.upscale)}
+          options={{...(tool === 'upscale' ? {} : {1:'بدون تحسين'}), 2:'Real-ESRGAN · 2×', 4:'Real-ESRGAN · 4×'}} onChange={n => update({upscale:+n as Options['upscale']})}/></label>}
         <div className="options-grid cols-four">
           {num('width', 'العرض (px)', 32767)}{num('height', 'الارتفاع (px)', 32767)}
           {num('percent','النسبة (%)', 1000, 1)}{num('dpi','الدقة (DPI)', 2400)}
@@ -76,15 +85,23 @@ export function OptionsForm({value: v, change, tool, types, target, file, preset
           <Checkbox checked={v.gray} onChange={gray => update({gray})}>أبيض وأسود</Checkbox>
           <Checkbox checked={v.removeBg} onChange={removeBg => update({removeBg})}>إزالة الخلفية</Checkbox>
         </div>
-        {v.removeBg && <label className="field range-field"><span>حساسية إزالة الخلفية <bdi>{v.tolerance}</bdi></span><input type="range" dir="ltr" min={1} max={125} value={v.tolerance} onChange={e => update({tolerance: +e.target.value})}/></label>}
+        {v.removeBg && <label className="field">طريقة إزالة الخلفية<Select label="طريقة إزالة الخلفية" value={v.cutoutAI ? 'ai':'color'}
+          options={{ai:'عزل العنصر بالذكاء الاصطناعي · U²-Netp',color:'لون الخلفية من الزوايا'}} onChange={method => update({cutoutAI:method === 'ai'})}/></label>}
+        {v.removeBg && !v.cutoutAI && <label className="field range-field"><span>حساسية إزالة الخلفية <bdi>{v.tolerance}</bdi></span><input type="range" dir="ltr" min={1} max={125} value={v.tolerance} onChange={e => update({tolerance: +e.target.value})}/></label>}
       </>}
+      {speech && <label className="field">لغة التسجيل<Select label="لغة التسجيل" value={v.speech}
+        options={{'ar-EG':'العربية · لهجة مصرية',ar:'العربية',en:'الإنجليزية',auto:'تعرّف تلقائي'}} onChange={speech => update({speech:speech as Options['speech']})}/>
+        <span className="muted">يُحفظ النص بصيغة TXT عبر Whisper المحلي. قد تحتاج الأسماء والكلمات العامية إلى مراجعة.</span></label>}
       {media && <div className="options-grid">
         {num('start','البداية (بالثواني)', 864000, 0, '0')}{tool !== 'frame' && num('duration','المدة (بالثواني)', 864000, 0, 'حتى النهاية')}
         {desktop && ['mp4','mkv','mov'].includes(target) && <label className="field">ترميز الفيديو<Select label="ترميز الفيديو" value={v.codec} onChange={codec => update({codec})} options={{libx264:'H.264', libx265:'HEVC', 'libaom-av1':'AV1'}}/></label>}
+        {desktop && ['mp4','mkv','mov'].includes(target) && <label className="field">تسريع الفيديو<Select label="تسريع الفيديو" value={v.gpu}
+          onChange={gpu => update({gpu:gpu as Options['gpu']})} options={{cpu:'المعالج CPU',auto:'تلقائي · NVENC ثم CPU',nvenc:'NVIDIA NVENC',amf:'AMD AMF',qsv:'Intel Quick Sync'}}/></label>}
       </div>}
-      {(images || media) && <Checkbox checked={v.strip} onChange={strip => update({strip})}>حذف البيانات الوصفية ومعلومات الموقع</Checkbox>}
+      {media && desktop && v.gpu !== 'cpu' && <p className="muted">يتطلب FFmpeg وتعريفًا متوافقًا. سيعود التطبيق للمعالج عند تعذّر تسريع الترميز.</p>}
+      {!speech && (images || media) && <Checkbox checked={v.strip} onChange={strip => update({strip})}>حذف البيانات الوصفية ومعلومات الموقع</Checkbox>}
       {office && desktop && types.every(t => targets(t).includes(target)) && <Checkbox checked={v.layout} onChange={layout => update({layout})}>الحفاظ على تنسيق المستند باستخدام LibreOffice</Checkbox>}
-      {!preset && <label className="field">اسم الناتج<input placeholder="الاحتفاظ باسم الملف الأصلي" value={v.name} onChange={e => update({name: e.target.value})} maxLength={130}/></label>}
+      {!preset && <label className="field">{tool === 'rename' ? 'اسم الملف الجديد' : 'اسم الناتج'}<input placeholder={tool === 'rename' ? 'أدخل اسمًا جديدًا' : 'الاحتفاظ باسم الملف الأصلي'} value={v.name} onChange={e => update({name: e.target.value})} maxLength={130}/></label>}
     </div>}
   </div>
 }

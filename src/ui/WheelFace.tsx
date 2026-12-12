@@ -1,5 +1,5 @@
 import { useId, useMemo, useState, type CSSProperties } from 'react'
-import { common, group, shortTools, targets } from '../lib/formats'
+import { common, group, shortTools, targets, type Ranking } from '../lib/formats'
 import { desktop } from '../lib/native'
 import { tools, type Preset, type Tool } from '../lib/model'
 import { easing, themes, wheelDefaults, wheelGeometry, wheelPalette, type WheelStyle } from '../lib/wheel'
@@ -9,11 +9,13 @@ export type RadialAction = {tool: Tool; target?: string; preset?: Preset}
 type Sector = {action: RadialAction; label: string; short: string; icon: string}
 const toolLabels: Partial<Record<Tool,string>> = {
   cutout:'تفريغ', rotate:'تدوير', compress:'ضغط', ocr:'OCR', audio:'صوت', frame:'لقطة', archive:'ZIP', long:'صورة', number:'ترقيم', merge:'دمج PDF',
+  upscale:'تكبير', word:'Word', transcribe:'نص صوتي', rename:'تسمية',
 }
 
-export function menuItems(types: string[], more: boolean, presets: Preset[]) {
+export function menuItems(types: string[], more: boolean, presets: Preset[], rank?: Ranking) {
   const known = types.length > 0 && types.every(Boolean)
-  const formats = known ? common(types.map(ext => targets(ext, 'convert', desktop))) : []
+  const compatible = known ? common(types.map(ext => targets(ext, 'convert', desktop))) : []
+  const formats = rank ? rank([...new Set(types)],compatible) : compatible
   const pins = presets.filter(p => p.pinned && formats.includes(p.target)).slice(0,3)
   const entries: Sector[] = []
   if (more || !formats.length) {

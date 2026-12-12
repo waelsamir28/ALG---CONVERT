@@ -2,9 +2,10 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { baseName, extension, sheets } from './formats'
 import { blobOf, load, type Progress } from './processing'
 import { readPDF, textToPDF } from './pdf'
+import { wordFile, xml } from './word'
 import { uid } from './model'
 
-export const xml = (text: string) => text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+export { xml }
 function plain(html: string) {
   const template = document.createElement('template')
   template.innerHTML = html.replace(/<(br|\/p|\/tr|\/h\d|\/li|\/div)\b[^>]*>/gi, '\n')
@@ -36,11 +37,7 @@ async function ebook(file: File, ext: string) {
 }
 function docx(text: string) {
   const body = text.split(/\r?\n/).map(line => `<w:p>${/[\u0600-\u06ff]/.test(line) ? '<w:pPr><w:bidi/></w:pPr>' : ''}<w:r><w:t xml:space="preserve">${xml(line)}</w:t></w:r></w:p>`).join('')
-  return blobOf(zipSync({
-    '[Content_Types].xml': strToU8('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'),
-    '_rels/.rels': strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'),
-    'word/document.xml': strToU8(`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr/></w:body></w:document>`),
-  }))
+  return wordFile(body + '<w:sectPr/>')
 }
 function epub(text: string, title: string) {
   const name = xml(title)

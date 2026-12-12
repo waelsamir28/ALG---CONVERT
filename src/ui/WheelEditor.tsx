@@ -32,8 +32,8 @@ function CurveIcon({type}: {type: WheelStyle['easing']}) {
   </svg>
 }
 
-export function WheelEditor({settings, presets, close, save}: {
-  settings: Settings; presets: Preset[]; close: () => void; save: (wheel:WheelStyle) => void
+export function WheelEditor({rank, settings, presets, close, save}: {
+  rank: import('../lib/formats').Ranking; settings: Settings; presets: Preset[]; close: () => void; save: (wheel:WheelStyle) => void
 }) {
   const [draft, setDraft] = useState(settings.wheel)
   const [tab, setTab] = useState<'shape'|'motion'>('shape')
@@ -120,7 +120,7 @@ export function WheelEditor({settings, presets, close, save}: {
         </div>
         <div className="preview-stage">
           <div className="preview-dial">
-            <WheelFace key={sequence} preview appearance={draft} dark={settings.dark} more={more} source="PNG" items={menuItems(['png'],more,presets)}
+            <WheelFace key={sequence} preview appearance={draft} dark={settings.dark} more={more} source="PNG" items={menuItems(['png'],more,presets,rank)}
               toggle={() => {setMore(!more);replay()}} onChoose={(_, label) => demo(label)}
               progress={simulation ? percent : undefined} operation={simulation?.label.slice(0,13)}/>
           </div>

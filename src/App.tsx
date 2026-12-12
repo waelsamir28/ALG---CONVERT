@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Info, X } from 'lucide-react'
+import { Info, Undo2, X } from 'lucide-react'
 import { Dashboard, Footer, FormatsModal, Help, ToolsModal, Topbar } from './ui/Dashboard'
 import { HistoryList } from './ui/History'
 import { Preferences, Presets } from './ui/Preferences'
@@ -12,8 +12,8 @@ import { WheelFace } from './ui/WheelFace'
 import { useWatch, WatchPage } from './ui/Watch'
 import { IconButton } from './ui/Common'
 import { defaults, initialPresets, message, restoreSettings, toolDefaults, uid, type SourceFile, type Page, type RecordItem, type Tool } from './lib/model'
-import { db, download, useStored } from './lib/storage'
-import { extension, newJob } from './lib/formats'
+import { clearRecovery, db, download, getRecovery, useStored } from './lib/storage'
+import { extension, formatRanking, newJob } from './lib/formats'
 import { droppedFiles, inspectDrag, modifier } from './lib/drop'
 import { desktop, listen, registerDrops, rpc, send, syncSettings, type NativeEvent, type NativeFile } from './lib/native'
 import { runBatch } from './lib/batch'
@@ -24,6 +24,7 @@ export default function App() {
   const [settings, setSettings] = useStored('preferences', defaults, restoreSettings)
   const [presets, setPresets] = useStored('presets', initialPresets)
   const [history, setHistory] = useState<RecordItem[]>([])
+  const rank = useMemo(() => formatRanking(settings.smartWheel ? history : []), [settings.smartWheel, history])
   const [modal, setModal] = useState<'tools' | 'formats' | 'support' | 'help' | 'url' | 'wheel'>()
   const [session, setSession] = useState<Session>()
   const [wheel, setWheel] = useState<Wheel>()
@@ -33,6 +34,8 @@ export default function App() {
   const [busy, setBusy] = useState(0)
   const [activity, setActivity] = useState<Record<string,number>>({})
   const [toast, setToast] = useState('')
+  const [undoToast, setUndoToast] = useState<RecordItem>()
+  const undoTimer = useRef(0)
   const input = useRef<HTMLInputElement>(null)
   const directory = useRef<HTMLInputElement>(null)
   const actionRef = useRef<RadialAction | undefined>(undefined)
@@ -46,14 +49,40 @@ export default function App() {
     close(); setPage(key); window.scrollTo({top:0})
   }
   const finished = useCallback((items: RecordItem[]) => {
-    if (!settings.saveHistory || !items.length) return
+    if (!items.length) return
+    const undoable=items.find(item=>desktop && item.undoToken)
+    if(undoable) {
+      setUndoToast(undoable)
+      clearTimeout(undoTimer.current)
+      undoTimer.current=window.setTimeout(()=>{
+        if(!settings.saveHistory)send('discardUndo',{token:undoable.undoToken})
+        setUndoToast(undefined)
+      },6000)
+    }
+    const summary = items.length === 1 ? `اكتمل ${items[0].name}` : `اكتمل تحويل ${items.length} ملفات`
+    if(undoable)notify('استُبدل الملف الأصلي. يمكنك التراجع من سجل التحويلات أو من هذا التنبيه.')
+    if (settings.notifications) {
+      if (desktop) send('notify',{text:summary})
+      else if ('Notification' in window && Notification.permission === 'granted') new Notification('ALG-CONVERT',{body:summary})
+    }
+    if (settings.sound) {
+      try {
+        const context = new AudioContext(), oscillator = context.createOscillator(), gain = context.createGain()
+        oscillator.type = 'sine'; oscillator.frequency.value = 740
+        gain.gain.setValueAtTime(.0001,context.currentTime); gain.gain.exponentialRampToValueAtTime(.08,context.currentTime+.025)
+        gain.gain.exponentialRampToValueAtTime(.0001,context.currentTime+.22)
+        oscillator.connect(gain); gain.connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime+.23)
+        window.setTimeout(() => void context.close(),350)
+      } catch { /* Audio is optional; the in-app result remains available. */ }
+    }
+    if (!settings.saveHistory) return
     setHistory(prev => [...items, ...prev].sort((a,b) => b.date-a.date))
     db().then(async conn => {
       const tx = conn.transaction('history','readwrite')
       await Promise.all(items.map(item => tx.store.put(item)))
       await tx.done
     }).catch(() => notify('تم التحويل لكن تعذّر حفظ السجل. نزّل النتائج قبل إغلاق الصفحة.'))
-  }, [settings.saveHistory, notify])
+  }, [settings.notifications, settings.sound, settings.saveHistory, notify])
   const watch = useWatch(settings, finished, notify)
   useEffect(() => {
     let mounted = true
@@ -65,9 +94,19 @@ export default function App() {
     return () => { mounted = false; document.removeEventListener('fullscreenchange', onFull) }
   }, [notify])
   useEffect(() => {
+    if (desktop || !settings.recover) return
+    let active = true
+    getRecovery().then(record => {
+      if (!active || !record?.files?.length) return
+      setSession(current => current || {tool:record.tool as Tool,files:record.files,targets:record.targets,recoveryIds:record.fileIds,options:record.options})
+      notify('استُعيد طابور التحويل المحفوظ على هذا الجهاز.')
+    }).catch(() => {})
+    return () => {active=false}
+  }, [settings.recover,notify])
+  useEffect(() => {
     document.documentElement.dataset.theme = settings.dark ? 'dark' : 'light'
-    syncSettings(settings, presets)
-  }, [settings, presets])
+    syncSettings(settings, presets, rank)
+  }, [settings, presets, rank])
   async function toggleFull() {
     try {
       if (desktop) {setFullscreen(await rpc<boolean>('fullscreen'));return}
@@ -76,13 +115,28 @@ export default function App() {
     } catch {notify('تعذّر ملء الشاشة هنا. استخدم F11 أو افتح التطبيق في نافذة مستقلة.')}
   }
   const removeHistory = async (id?: string) => {
+    const forgotten = history.filter(item => !id || item.id === id)
+    if (desktop) forgotten.forEach(item => {if(item.undoToken)send('discardUndo',{token:item.undoToken})})
+    if(undoToast && forgotten.some(item=>item.undoToken===undoToast.undoToken))setUndoToast(undefined)
     setHistory(prev => prev.filter(item => id && item.id !== id))
     try {
       const conn = await db()
       if (id) await conn.delete('history', id); else await conn.clear('history')
     } catch {notify('تعذّر تحديث السجل المحفوظ.')}
   }
+  async function undoRecord(item: RecordItem) {
+    if (!desktop || !item.undoToken) return
+    try {
+      await rpc('undo',{token:item.undoToken})
+      const next={...item,undoToken:undefined}
+      setHistory(prev=>prev.map(row=>row.id===item.id?next:row))
+      void db().then(conn=>conn.put('history',next)).catch(()=>{})
+      clearTimeout(undoTimer.current);setUndoToast(undefined)
+      notify('استُعيد الملف الأصلي بنجاح.')
+    } catch(error) {notify(message(error,'تعذّر التراجع؛ ربما تغيّر الملف بعد التحويل.'))}
+  }
   const openTool = (tool: Tool) => { close(); setSession({tool, files:[]}) }
+  const closeSession = () => {setSession(undefined); if (!desktop) void clearRecovery().catch(() => {})}
   const radial = () => { close(); setWheel(openWheel()) }
   const customize = () => {setToast(''); setModal('wheel')}
   const closeEditor = () => setModal(undefined)
@@ -101,7 +155,7 @@ export default function App() {
     try {
       const result = await runBatch(jobs,tool,{...toolDefaults(tool,settings.strip), ...preset?.options},settings,(ids, patch) => {
         if (patch.error) error = patch.error
-        if (patch.progress === undefined || (native?.batch && !native.radial)) return
+        if (patch.progress === undefined) return
         const value = patch.status === 'error' ? 100 : patch.progress
         for (const id of ids) {
           total += value - (progress.get(id) || 0)
@@ -111,7 +165,8 @@ export default function App() {
         if (percent === last) return
         last = percent
         if (native?.radial) send('wheelProgress', {batch,percent})
-        else setActivity(prev => ({...prev, [batch]:percent}))
+        if (desktop) send('activityProgress',{percent})
+        if (!native?.batch) setActivity(prev => ({...prev, [batch]:percent}))
       },undefined, native?.watch)
       if (result.length) {
         finished(result)
@@ -125,6 +180,7 @@ export default function App() {
     finally {
       if (native?.batch) send('completed', {batch:native.batch, error})
       else setActivity(prev => {const next = {...prev}; delete next[batch]; return next})
+      if (desktop) send('activityProgress',{percent:-1})
       setBusy(b => b-1)
     }
   }
@@ -217,7 +273,7 @@ export default function App() {
       window.removeEventListener('paste',paste); window.removeEventListener('keydown',key)
     }
   })
-  const historyProps = {items:history, more: () => go('history'), remove: removeHistory, start: () => choose()}
+  const historyProps = {items:history, more: () => go('history'), remove: removeHistory, start: () => choose(), undo: undoRecord}
   const working = Object.values(activity)
   return <>
     <Topbar page={page} go={go} settings={settings} toggleDark={() => setSettings({...settings,dark: !settings.dark})} fullscreen={fullscreen} toggleFull={toggleFull} help={() => setModal('help')}/>
@@ -233,19 +289,19 @@ export default function App() {
       {page === 'watch' && <WatchPage notify={notify} watch={watch}/>}
     </motion.main>
     <Footer support={() => setModal('support')} busy={!!busy} history={() => go('history')}/>
-    {session && <Queue session={session} choose={() => choose()} settings={settings} presets={presets} close={() => setSession(undefined)} finished={finished} notify={notify} drag={drag}/>}
+    {session && <Queue session={session} choose={() => choose()} settings={settings} presets={presets} close={closeSession} finished={finished} notify={notify} drag={drag}/>}
     {modal === 'tools' && <ToolsModal close={close} onSelect={openTool}/>}
     {modal === 'formats' && <FormatsModal close={close}/>}
     {(modal === 'help' || modal === 'support') && <Help support={modal === 'support'} radial={radial} close={close} shortcut={settings.shortcut}/>}
     {modal === 'url' && <LinkInput initial={url} close={close} accept={file => accept([file])}/>}
-    {modal === 'wheel' && <WheelEditor settings={settings} presets={presets} close={closeEditor} save={next => {
+    {modal === 'wheel' && <WheelEditor rank={rank} settings={settings} presets={presets} close={closeEditor} save={next => {
       setSettings(prev => ({...prev,wheel:next})); closeEditor(); notify('تم حفظ إعدادات الدائرة.')
     }}/>}
-    {wheel && modal !== 'wheel' && <Radial wheel={wheel} presets={presets} settings={settings} close={close} customize={customize} toggle={() => setWheel(prev => prev && {...prev,more:!prev.more})} choose={selectWheel}/>}
+    {wheel && modal !== 'wheel' && <Radial rank={rank} wheel={wheel} presets={presets} settings={settings} close={close} customize={customize} toggle={() => setWheel(prev => prev && {...prev,more:!prev.more})} choose={selectWheel}/>}
     <AnimatePresence>{working.length > 0 && <motion.div className="wheel-status" initial={false} exit={{opacity:0}} transition={{duration:.3}}>
       <WheelFace appearance={settings.wheel} dark={settings.dark} compact progress={Math.round(working.reduce((a,b) => a+b,0)/working.length)}/>
     </motion.div>}</AnimatePresence>
-    <AnimatePresence>{toast && <motion.div key={toast} role="status" className="toast" initial={{y:15,opacity:0}} animate={{y:0,opacity:1}} exit={{y:10,opacity:0}}><Info size={18}/>{toast}<IconButton label="إخفاء الإشعار" onClick={() => setToast('')}><X size={16}/></IconButton></motion.div>}</AnimatePresence>
+    <AnimatePresence>{toast && <motion.div key={toast} role="status" className="toast" initial={{y:15,opacity:0}} animate={{y:0,opacity:1}} exit={{y:10,opacity:0}}><Info size={18}/>{toast}{undoToast?.undoToken && <button className="text-link" onClick={()=>void undoRecord(undoToast)}><Undo2 size={16}/>تراجع</button>}<IconButton label="إخفاء الإشعار" onClick={() => setToast('')}><X size={16}/></IconButton></motion.div>}</AnimatePresence>
     <input type="file" ref={input} multiple hidden aria-label="الملفات" onChange={e => { accept(Array.from(e.target.files || [])); e.target.value = '' }}/>
     <input type="file" ref={directory} multiple hidden aria-label="المجلد" {...{webkitdirectory:''}} onChange={e => {accept(Array.from(e.target.files || [])); e.target.value = ''}}/>
   </>

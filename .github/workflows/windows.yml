@@ -79,6 +79,20 @@ jobs:
           & $nsis /V2 /INPUTCHARSET UTF8 desktop/setup.nsi
           if ($LASTEXITCODE) { throw 'NSIS build failed' }
           Compress-Archive -Path artifacts/win-x64/* -DestinationPath artifacts/ALG-CONVERT-Portable-x64.zip
+      - name: Sign installer when a certificate is configured
+        if: github.event_name != 'pull_request'
+        env:
+          PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: |
+          if (!$env:PFX_BASE64) { Write-Warning 'No signing certificate; the installer is unsigned.'; exit 0 }
+          $pfx = Join-Path $env:RUNNER_TEMP 'alg-setup.pfx'
+          try {
+            [IO.File]::WriteAllBytes($pfx,[Convert]::FromBase64String($env:PFX_BASE64))
+            $sdk = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1).FullName
+            & $sdk sign /fd SHA256 /f $pfx /p $env:PFX_PASSWORD artifacts/ALG-CONVERT-Setup-x64.exe
+            if ($LASTEXITCODE) { throw 'Setup signature failed' }
+          } finally { Remove-Item $pfx -Force -ErrorAction SilentlyContinue }
       - name: Install ALG-CONVERT and check the portable ZIP
         timeout-minutes: 5
         run: |

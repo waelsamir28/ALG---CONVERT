@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, CheckCircle2, Download, Ellipsis, FileClock, FolderOpen, Info, Search, Trash2 } from 'lucide-react'
+import { ChartNoAxesColumn, Files, HardDrive, ArrowLeft, CheckCircle2, Download, Ellipsis, FileClock, FolderOpen, Info, Search, Trash2, Undo2 } from 'lucide-react'
 import { type RecordItem, sizeLabel } from '../lib/model'
 import { download } from '../lib/storage'
 import { send } from '../lib/native'
@@ -10,8 +10,8 @@ export function FormatLabel({ ext }: {ext: string}) {
   const color = fileColor(ext)
   return <bdi className="format-label latin" style={{color, background: color + '11'}}>{ext.toUpperCase()}</bdi>
 }
-export function HistoryList({items, full, more, remove, start}: {
-  items: RecordItem[]; full?: boolean; more: () => void; remove: (id?: string) => void; start: () => void
+export function HistoryList({items, full, more, remove, start, undo}: {
+  items: RecordItem[]; full?: boolean; more: () => void; remove: (id?: string) => void; start: () => void; undo?: (item:RecordItem)=>void
 }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
@@ -29,6 +29,7 @@ export function HistoryList({items, full, more, remove, start}: {
       {full ? <button className="secondary danger" disabled={!items.length} onClick={() => setConfirm(true)}><Trash2 size={17}/>مسح السجل</button>
         : <button className="text-link" onClick={more}>عرض الكل<ArrowLeft size={17}/></button>}
     </div>
+    {full && !!items.length && <Statistics items={items}/>}
     {full && !!items.length && <div className="history-filters"><label className="search-box"><Search size={18}/><input placeholder="البحث باسم الملف أو الصيغة" type="search" value={query} onChange={e => setQuery(e.target.value)}/></label>
       <Select label="تصفية حسب الصيغة" value={filter} onChange={setFilter} options={{'': 'كل الصيغ', ...available}}/></div>}
     <div className="history-list surface">
@@ -51,6 +52,7 @@ export function HistoryList({items, full, more, remove, start}: {
     </div>
     {current && <Modal title="تفاصيل التحويل" small icon={<Info size={22}/>} onClose={() => setCurrent(undefined)} footer={<>
       <button className="primary" onClick={() => get(current)}>{current.path ? <><FolderOpen size={17}/>فتح موقع الملف</> : <><Download size={17}/>تنزيل الملف</>}</button>
+      {current.undoToken && undo && <button className="secondary" onClick={() => {undo(current);setCurrent(undefined)}}><Undo2 size={16}/>تراجع عن استبدال الأصل</button>}
       <button className="text-link danger" onClick={() => {remove(current.id); setCurrent(undefined)}}><Trash2 size={16}/>إزالة من السجل</button>
     </>}>
       <dl className="record-detail">
@@ -74,4 +76,21 @@ function dateText(date: number) {
   if (delta < 60) return new Intl.RelativeTimeFormat('ar-EG-u-nu-latn').format(-delta, 'minute')
   if (delta < 1440) return new Intl.RelativeTimeFormat('ar-EG-u-nu-latn').format(-Math.floor(delta / 60), 'hour')
   return new Date(date).toLocaleDateString('ar-EG-u-nu-latn')
+}
+function Statistics({items}: {items: RecordItem[]}) {
+  const formats = new Map<string,number>()
+  let saved = 0, files = 0
+  for (const item of items) {
+    saved += Math.max(0, (item.originalSize || 0)-item.bytes)
+    files += item.sourceCount || 1
+    formats.set(item.to, (formats.get(item.to) || 0)+1)
+  }
+  const top = [...formats].sort((a,b) => b[1]-a[1]).slice(0,3)
+  return <div className="statistics" aria-label="إحصائيات السجل">
+    <article className="surface"><span><Files size={18}/>ملفات تم تحويلها</span><strong className="latin">{files.toLocaleString('en')}</strong></article>
+    <article className="surface" title="مجموع الفرق للملفات التي صغر حجمها مقارنةً بالأصل"><span><HardDrive size={18}/>التوفير في الملفات الأصغر</span><strong className="latin" dir="ltr">{sizeLabel(saved)}</strong></article>
+    <article className="surface"><span><ChartNoAxesColumn size={18}/>الصيغ الأكثر استخدامًا</span>
+      <div className="popular-formats">{top.map(([format,count]) => <div key={format}><FormatLabel ext={format}/><bdi className="latin">{count}</bdi><i style={{width:100*count/top[0][1]+'%'}}/></div>)}</div>
+    </article>
+  </div>
 }

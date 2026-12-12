@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Collections.Concurrent;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -17,12 +18,14 @@ internal sealed class Dashboard : Window
     readonly WebView2 browser = new();
     readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     readonly Dictionary<string, TaskCompletionSource<Reply>> batches = new();
+    readonly ConcurrentDictionary<string,CancellationTokenSource> engineTasks = new();
     readonly Forms.NotifyIcon? tray;
     readonly Donut? wheel;
+    readonly FloatingProgress floating = new();
     readonly Launch startup;
     readonly HashSet<string> activeFolders = new(StringComparer.OrdinalIgnoreCase);
     readonly bool cli;
-    bool exit, runInTray = true;
+    bool exit, runInTray = true, notifications = true, floatingEnabled;
     WindowState previous;
     CoreWebView2 Core => browser.CoreWebView2;
 
@@ -57,7 +60,7 @@ internal sealed class Dashboard : Window
         };
         Closed += (_, _) => {
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
-            watcher.Dispose(); wheel?.Dispose(); browser.Dispose(); files.Dispose();
+            watcher.Dispose(); wheel?.Dispose(); floating.Close(); browser.Dispose(); files.Dispose();
         };
     }
     async void Initialize(object sender, RoutedEventArgs args)
@@ -211,7 +214,8 @@ internal sealed class Dashboard : Window
     {
         var prefs = input.GetProperty("settings");
         files.Allowed = input.GetProperty("outputChoices").Deserialize<HashSet<string>>()!;
-        runInTray = prefs.Flag("tray");
+        runInTray = prefs.Flag("tray"); notifications = prefs.Flag("notifications"); floatingEnabled = prefs.Flag("floating");
+        if (!floatingEnabled) floating.UpdateProgress(-1);
         files.Overwrite = prefs.Flag("overwrite"); files.KeepDates = prefs.Flag("keepDates");
         files.Folder = prefs.Text("folder");
         wheel?.Configure(input);
@@ -230,6 +234,8 @@ internal sealed class Dashboard : Window
                 case "settings": Configure(data); break;
                 case "ready": ready.TrySetResult(); break;
                 case "wheelProgress": wheel?.SetProgress(data.Text("batch"),data.GetProperty("percent").GetInt32()); break;
+                case "activityProgress": if (floatingEnabled) floating.UpdateProgress(data.GetProperty("percent").GetInt32()); break;
+                case "notify": if (notifications && tray != null) tray.ShowBalloonTip(3500,Title,data.Text("text"),Forms.ToolTipIcon.Info); break;
                 case "completed":
                     string error = data.Text("error");
                     if (batches.TryGetValue(data.Text("batch"),out var batch)) batch.TrySetResult(error.Length == 0 ? new Reply(0,null) : new Reply(1,error));
@@ -244,6 +250,10 @@ internal sealed class Dashboard : Window
                 case "folder": await Dispatcher.Yield(); value = Folder(); break;
                 case "fullscreen": value = Fullscreen(); break;
                 case "reveal": Reveal(data.Text("path")); break;
+                case "undo": await files.Undo(data.Text("token")); break;
+                case "discardUndo": files.DiscardUndo(data.Text("token")); break;
+                case "rename": value = files.Rename(data.Text("token"),data.Text("name")); break;
+                case "openReleases": Process.Start(new ProcessStartInfo("https://github.com/waelsamir28/ALG---CONVERT/releases") {UseShellExecute=true}); break;
                 case "reserve": value = files.Reserve(data); break;
                 case "commit": value = await files.Commit(data); break;
                 case "watch":
@@ -255,11 +265,24 @@ internal sealed class Dashboard : Window
                         watcher.Configure(folders); activeFolders.Clear(); activeFolders.UnionWith(set);
                     }
                     break;
-                case "engine": await Dispatcher.Yield(); value = await engines.Run(data); break;
+                case "engine":
+                    using (var cancellation = new CancellationTokenSource())
+                    {
+                        if (!engineTasks.TryAdd(id,cancellation)) throw new InvalidOperationException("تكررت هوية العملية.");
+                        try
+                        {
+                            await Dispatcher.Yield();
+                            value=await engines.Run(data,cancellation.Token);
+                        }
+                        finally {engineTasks.TryRemove(id,out _);}
+                    }
+                    break;
+                case "cancelEngine": if (engineTasks.TryGetValue(data.Text("requestId"),out var active)) active.Cancel(); break;
                 case "engineStatus": value = engines.Status(); break;
                 case "prepare":
                     await Dispatcher.Yield();
-                    await engines.Prepare(data.Text("engine") == "office");
+                    if (data.Text("engine") == "whisper") await engines.PrepareWhisper();
+                    else await engines.Prepare(data.Text("engine") == "office");
                     value = engines.Status();
                     break;
                 case "url": value = await engines.Link(data.Text("url")); break;

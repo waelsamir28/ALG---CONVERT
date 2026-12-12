@@ -5,12 +5,15 @@ export type Shortcut = 'Ctrl' | 'Alt' | 'Shift'
 export type Settings = {
   dark: boolean; shortcut: Shortcut; radial: boolean; concurrency: number; strip: boolean
   keepDates: boolean; overwrite: boolean; folder: string; tray: boolean; saveHistory: boolean
+  smartWheel: boolean; floating: boolean; sound: boolean; notifications: boolean
+  adaptive: boolean; recover: boolean; autoUpdate: boolean
   wheel: WheelStyle
 }
 export const defaults: Settings = {
   dark: false, shortcut: 'Ctrl', radial: true, concurrency: 3, strip: true,
   keepDates: true, overwrite: false, folder: '', tray: true, saveHistory: true,
-  wheel: wheelDefaults,
+  smartWheel: true, floating: false, sound: false, notifications: true,
+  adaptive: true, recover: true, autoUpdate: false, wheel: wheelDefaults,
 }
 export const restoreSettings = (saved: Partial<Settings>): Settings => ({...defaults, ...saved, wheel:wheelPreferences(saved?.wheel)})
 
@@ -19,14 +22,17 @@ export interface Options {
   rotate: number; mirror: boolean; vertical: boolean; gray: boolean; removeBg: boolean; tolerance: number
   region: 'none' | 'crop' | 'pixel'; x: number; y: number; w: number; h: number
   pages: string; text: string; password: string; lang: string; start: number; duration: number
-  codec: string; name: string; layout: boolean
+  codec: string; name: string; layout: boolean; maxMB: number
+  gpu: 'cpu' | 'auto' | 'nvenc' | 'qsv' | 'amf'; speech: 'ar' | 'ar-EG' | 'en' | 'auto'
+  cutoutAI: boolean; upscale: 1 | 2 | 4; wordMode: 'editable' | 'visual' | 'plain'
 }
 export const standard: Options = {
   quality: 88, width: 0, height: 0, percent: 100, dpi: 0, strip: true,
   rotate: 0, mirror: false, vertical: false, gray: false, removeBg: false, tolerance: 38,
   region: 'none', x: 25, y: 25, w: 50, h: 50,
   pages: '', text: '', password: '', lang: 'ara+eng', start: 0, duration: 0,
-  codec: 'libx264', name: '', layout: false,
+  codec: 'libx264', name: '', layout: false, maxMB: 0, gpu: 'cpu', speech: 'ar-EG',
+  cutoutAI: false, upscale: 1, wordMode: 'editable',
 }
 
 export type Preset = {
@@ -47,7 +53,7 @@ export type Category = keyof typeof categories
 export type Tool = 'convert' | 'image' | 'compress' | 'merge' | 'video' | 'audio' | 'ocr' |
   'resize' | 'rotate' | 'cutout' | 'trace' | 'crop' | 'pixel' | 'split' | 'extract' |
   'watermark' | 'number' | 'protect' | 'long' | 'pdfCompress' | 'trim' | 'frame' | 'archive' |
-  'document' | 'font' | 'drawing' | 'map'
+  'document' | 'font' | 'drawing' | 'map' | 'upscale' | 'word' | 'transcribe' | 'rename'
 
 export const tools: Record<Tool, { title: string; description: string; category: Category }> = {
   convert: { title: 'تحويل الملفات', description: 'اختر ملفاتك ثم حدّد الصيغة المطلوبة لكل ملف.', category: 'extra' },
@@ -59,7 +65,11 @@ export const tools: Record<Tool, { title: string; description: string; category:
   ocr: { title: 'استخراج النصوص', description: 'تعرّف على النصوص العربية والإنجليزية في الصور وملفات PDF باستخدام OCR.', category: 'docs' },
   resize: { title: 'تغيير حجم الصور', description: 'غيّر أبعاد الصورة بالبكسل أو بالنسبة المئوية.', category: 'images' },
   rotate: { title: 'تدوير وقلب الصور', description: 'دوّر الصورة أو اعكس اتجاهها.', category: 'images' },
-  cutout: { title: 'إزالة الخلفية', description: 'اجعل الخلفية موحّدة اللون شفافة بداية من زوايا الصورة.', category: 'images' },
+  cutout: { title: 'إزالة الخلفية', description: 'اعزل العنصر بالذكاء الاصطناعي على جهازك أو أزل لون الخلفية من الزوايا.', category: 'images' },
+  upscale: { title: 'تحسين دقة الصور', description: 'كبّر الصور بنموذج Real-ESRGAN المحلي. قد يستغرق تحسين الصور الكبيرة بعض الوقت.', category: 'images' },
+  word: { title: 'PDF إلى Word', description: 'استعد النصوص والجداول أو احتفظ بالشكل الأصلي لكل صفحة داخل مستند Word.', category: 'pdf' },
+  transcribe: { title: 'تفريغ الصوت والفيديو', description: 'حوّل الكلام إلى نص محليًا في Windows باستخدام Whisper وFFmpeg. يحتاج المحركان إلى تجهيز مرة واحدة.', category: 'media' },
+  rename: { title: 'إعادة تسمية الملفات', description: 'أعد تسمية الملفات مباشرةً في Windows، أو نزّل نسخة باسم جديد في المتصفح.', category: 'extra' },
   trace: { title: 'تحويل إلى SVG', description: 'تتبّع الأشكال والألوان لإنشاء مسارات متجهة قابلة للتكبير.', category: 'images' },
   crop: { title: 'قص الصور', description: 'اختر الجزء المطلوب كنسبة من أبعاد الصورة.', category: 'images' },
   pixel: { title: 'طمس جزء من الصورة', description: 'أخفِ التفاصيل الحساسة داخل منطقة تحددها.', category: 'images' },
@@ -86,7 +96,8 @@ export function toolDefaults(tool: Tool, strip: boolean): Options {
   if (tool === 'compress') options.quality = 65
   if (tool === 'rotate') options.rotate = 90
   if (tool === 'resize') options.percent = 75
-  if (tool === 'cutout') options.removeBg = true
+  if (tool === 'cutout') { options.removeBg = true; options.cutoutAI = true }
+  if (tool === 'upscale') options.upscale = 2
   if (tool === 'crop' || tool === 'pixel') options.region = tool
   return options
 }
@@ -101,7 +112,7 @@ export type Job = {
 }
 export type RecordItem = {
   id: string; input: string; name: string; bytes: number; date: number; from: string; to: string
-  originalSize: number; blob?: Blob; path?: string
+  sourceCount?: number; originalSize: number; blob?: Blob; path?: string; undoToken?: string
 }
 export type WatchFolder = {
   id: string; name: string; target: string; active: boolean; handle?: FileSystemDirectoryHandle

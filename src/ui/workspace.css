@@ -97,3 +97,22 @@
   .checks {gap: 12px;}
   .checks .checkbox {font-size: 13px;}
 }
+.compare-caption {display:flex; justify-content:space-between; gap:8px; margin-bottom:12px; font-size:14px; font-weight:640;}
+.compare-caption bdi {display:block; color:var(--brand); font-size:13px;}
+.comparison, .comparison-mask {background: repeating-conic-gradient(#dfe5f0 0 25%, #f3f6fd 0 50%) 0/24px 24px;}
+.comparison {position:relative; display:grid; place-items:center; color:#2355bc; height:clamp(200px,43vh,480px); overflow:hidden; border-radius:14px; border:1px solid var(--line);}
+.comparison img, .comparison-mask, .comparison input {position:absolute; inset:0; width:100%; height:100%; object-fit:contain;}
+.comparison.magnified img {transform:scale(2);}
+.comparison input {cursor:ew-resize; opacity:0; margin:0; touch-action:none;}
+.comparison:focus-within {outline:2px solid var(--brand); outline-offset:2px;}
+.compare-edge {position:absolute; height:100%; width:2px; background:white; box-shadow:0 0 5px #162d6799; display:grid; align-items:center;}
+.compare-edge svg {transform:translateX(-50%); width:36px; height:36px; border-radius:50%; background:#2b65ee; padding:6px; color:#fff; box-shadow:0 3px 12px #14245640; border:2px solid white;}
+.statistics {display:grid;grid-template-columns:repeat(2,1fr) 1.5fr;gap:16px;margin:22px 0;}
+.statistics article {display:grid;align-content:space-between;gap:14px;padding:20px;}
+.statistics article > span {font-size:14px;font-weight:650;color:var(--soft);display:flex;align-items:center;gap:9px;}
+.statistics svg {color:var(--brand);}
+.statistics strong {font-size:26px;font-weight:750;color:var(--ink);justify-self:start;}
+.popular-formats {display:flex;gap:20px;}
+.popular-formats > div {flex:1;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:14px;font-weight:700;}
+.popular-formats i {height:3px;background:var(--brand);border-radius:4px;}
+@media(max-width:825px){.statistics {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}.statistics article{padding:14px;}.statistics article:last-child{grid-column:1/-1;}.statistics strong{font-size:21px;}.statistics article > span{font-size:12px;}}

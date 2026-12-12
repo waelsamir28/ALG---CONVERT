@@ -14,6 +14,12 @@ function copy(name, dest = basename(name)) {
 copy('@imagemagick/magick-wasm/dist/index.js', 'magick.js')
 copy('@imagemagick/magick-wasm/dist/x86/magick.wasm')
 copy('@ffmpeg/core/dist/esm', 'ffmpeg')
+// Copy only the two pinned model files, not the third-party application or its CDN loader.
+copy('@rmbg/model-u2netp/u2netp.onnx')
+copy('webgpu-video-upscaler/models/general-x4v3.fp32.onnx')
+for (const file of ['ort.wasm.min.mjs','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm']) {
+  copy(`onnxruntime-web/dist/${file}`)
+}
 copy('7z-wasm/7zz.es6.js', '7zz.js')
 copy('7z-wasm/7zz.wasm')
 copy('libraw-wasm/dist', 'libraw')
@@ -44,11 +50,11 @@ for (const [name, pkg] of Object.entries({
 }
 
 const { dependencies } = JSON.parse(readFileSync('package.json', 'utf8'))
-const notices = []
+const notices = ['U²-Netp | https://github.com/xuebinqin/U-2-Net | Apache-2.0', readFileSync('licenses/U-2-Net.txt','utf8')]
 for (const name of [...Object.keys(dependencies), 'tesseract.js-core']) {
   const pkg = `node_modules/${name}`
   const info = JSON.parse(readFileSync(`${pkg}/package.json`, 'utf8'))
-  notices.push(`${name} ${info.version} | ${info.license} | ${info.repository?.url || info.homepage || ''}`)
+  notices.push(`${name} ${info.version} | ${info.license || 'see model license'} | ${info.repository?.url || info.homepage || ''}`)
   for (const file of readdirSync(pkg)) {
     if (/^(license|licence|notice|unrarlicense|third_party_notices)(\.(txt|md))?$/i.test(file) && existsSync(`${pkg}/${file}`)) {
       notices.push(readFileSync(`${pkg}/${file}`, 'utf8'))

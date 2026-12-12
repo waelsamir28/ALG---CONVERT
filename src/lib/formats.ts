@@ -35,15 +35,19 @@ export const docTargets = words('pdf txt docx md html rtf epub')
 const archiveTargets = words('zip 7z tar')
 const tableTargets = words('xlsx xls csv ods xlsb tsv html json pdf txt dbf')
 export const outputChoices = Array.from(new Set([...imageTargets, ...audioTargets, ...videoTargets, ...docTargets, ...archiveTargets, ...tableTargets, 'ttf', 'woff', 'woff2', 'dxf', 'obj', 'stl', ...maps]))
-export const shortTools: Tool[] = ['compress', 'cutout', 'rotate', 'merge', 'ocr','audio','frame','long','number','archive']
+export const shortTools: Tool[] = ['upscale','word','transcribe','rename','compress','cutout','rotate','merge','ocr','audio','frame','long','number','archive']
 
 export function targets(ext: string, tool: Tool = 'convert', native = false): string[] {
   const kind = group(ext)
+  if (tool === 'rename') return ext ? [ext] : []
   const pdf = ext === 'pdf'
   const image = kind === 'image'
   const video = kind === 'video'
   const sound = kind === 'audio'
   if (tool === 'archive') return archiveTargets
+  if (tool === 'word') return pdf ? ['docx'] : []
+  if (tool === 'upscale') return image ? ['png','jpg','webp'] : []
+  if (tool === 'transcribe') return native && (video || sound) ? ['txt'] : []
   if (tool === 'compress') {
     const direct = (image && imageTargets.includes(ext) && ext !== 'svg') || pdf || (video && videoTargets.includes(ext)) || (sound && audioTargets.includes(ext))
     return direct ? [ext, 'zip'] : ['zip']
@@ -68,8 +72,8 @@ export function targets(ext: string, tool: Tool = 'convert', native = false): st
     return ext === 'gif' ? [...list, 'mp4', 'webm', 'txt'] : [...list, 'txt']
   }
   if (pdf) return ['jpg', 'png', 'txt', 'docx', 'webp', 'md', 'html', 'pdf']
-  if (video) return [...videoTargets, ...audioTargets, 'jpg', 'png']
-  if (sound) return audioTargets
+  if (video) return [...videoTargets, ...audioTargets, 'jpg', 'png', ...(native ? ['txt'] : [])]
+  if (sound) return native ? [...audioTargets, 'txt'] : audioTargets
   if (sheets.includes(ext)) return tableTargets
   if (ext === 'json') return [...docTargets, 'xlsx', 'csv']
   if (native && (office.includes(ext) || ['pptx', 'docx', 'odt', 'odp'].includes(ext))) {
@@ -112,7 +116,7 @@ export const contentType = (target: string) => mime[target] || 'application/octe
 export function fromMime(type: string) {
   return Object.keys(mime).find(key => mime[key] === type) || ({image: 'png', video: 'mp4', audio: 'mp3', text: 'txt'} as Record<string, string>)[type.split('/')[0]] || ''
 }
-export function mediaArgs(ext: string, to: string, opts: import('./model').Options) {
+export function mediaArgs(ext: string, to: string, opts: import('./model').Options, duration = 0) {
   const args = ['-v', 'error']
   if (opts.start) args.push('-ss', String(opts.start))
   args.push('-i', `input.${ext}`)
@@ -127,14 +131,54 @@ export function mediaArgs(ext: string, to: string, opts: import('./model').Optio
   } else if (to === 'gif') args.push('-vf', 'fps=12,scale=min(900\\,iw):-1:flags=lanczos', '-an')
   else if (to === 'mpeg') args.push('-r','25','-c:v','mpeg2video')
   else if (['mp4', 'mkv', 'mov', 'webm'].includes(to)) {
-    const encoder = to === 'webm' ? 'libvpx-vp9' : opts.codec
+    const base = to === 'webm' ? 'libvpx-vp9' : opts.codec
+    const hardware: Record<string, Record<string,string>> = {
+      nvenc: {'libx264':'h264_nvenc','libx265':'hevc_nvenc','libaom-av1':'av1_nvenc'},
+      qsv: {'libx264':'h264_qsv','libx265':'hevc_qsv','libaom-av1':'av1_qsv'},
+      amf: {'libx264':'h264_amf','libx265':'hevc_amf','libaom-av1':'av1_amf'},
+    }
+    const encoder = (opts.gpu === 'cpu' ? undefined : hardware[opts.gpu === 'auto' ? 'nvenc' : opts.gpu]?.[base]) || base
     // Keep the even-dimension padding path-free: the Windows bridge rejects '/' in arguments.
-    args.push('-vf', 'pad=ceil(iw*0.5)*2:ceil(ih*0.5)*2', '-pix_fmt', 'yuv420p', '-c:v', encoder, '-crf', String(Math.round(46 - opts.quality * 0.3)))
-    if (encoder === 'libx264' || encoder === 'libx265') args.push('-preset', 'veryfast')
+    args.push('-vf', 'pad=ceil(iw*0.5)*2:ceil(ih*0.5)*2', '-pix_fmt', 'yuv420p', '-c:v', encoder)
+    if (encoder.endsWith('_nvenc')) args.push('-preset','p4','-rc','vbr','-cq',String(Math.round(51-opts.quality*.45)),'-b:v','0')
+    else if (encoder.endsWith('_qsv')) args.push('-global_quality',String(Math.round(51-opts.quality*.45)),'-look_ahead','0')
+    else if (encoder.endsWith('_amf')) args.push('-quality','balanced','-rc','cqp','-qp_p_i',String(Math.round(51-opts.quality*.45)),'-qp_p_b',String(Math.round(53-opts.quality*.45)))
+    else args.push('-crf', String(Math.round(46 - opts.quality * 0.3)))
+    if (['libx264','libx265'].includes(encoder)) args.push('-preset', 'veryfast')
     if (encoder === 'libx265') args.push('-x265-params', 'pools=none:frame-threads=1:wpp=0')
     if (encoder === 'libaom-av1') args.push('-cpu-used', '8')
     args.push('-c:a', to === 'webm' ? 'libopus' : 'aac')
   }
+  if (opts.maxMB > 0 && duration > 0 && Number.isFinite(duration)) {
+    const seconds = Math.max(.1, Math.min(opts.duration || Infinity, duration - opts.start))
+    const budget = opts.maxMB * 1024 ** 2 * 8 * .88 / seconds
+    if (['mp4','mkv','mov','webm','mpeg'].includes(to)) {
+      const video = Math.max(120000, Math.floor(budget - 128000))
+      const quality = args.indexOf('-crf')
+      if (quality >= 0) args.splice(quality,2)
+      args.push('-b:v', `${Math.round(video/1000)}k`, '-maxrate', `${Math.round(video/1000)}k`, '-bufsize', `${Math.round(video*2/1000)}k`)
+    } else if (audioTargets.includes(to) && !['wav','flac','alac','aiff'].includes(to)) {
+      const bitrate = Math.max(16000, Math.floor(budget))
+      const quality = args.indexOf('-q:a')
+      if (quality >= 0) args.splice(quality,2)
+      const option = args.indexOf('-b:a')
+      if (option >= 0) args[option+1] = `${Math.round(bitrate/1000)}k`
+      else args.push('-b:a', `${Math.round(bitrate/1000)}k`)
+    }
+  }
   args.push(`output.${to}`)
   return args
 }
+// Score *after* compatibility filtering. Exact source > same kind > other
+// successes; stable ties retain the format order, and pins keep their slots.
+export function formatRanking(history: import('./model').RecordItem[]) {
+  const counts = new Map<string,number>()
+  for (const {from,to} of history) {
+    for (const key of [`${from}:${to}`,`${group(from)}:${to}`,`*:${to}`]) counts.set(key,(counts.get(key) || 0)+1)
+  }
+  return (types:string[], formats:string[]) => {
+    const score = (to:string) => types.reduce((n,ext) => n+8*(counts.get(`${ext}:${to}`) || 0)+2*(counts.get(`${group(ext)}:${to}`) || 0),counts.get(`*:${to}`) || 0)
+    return counts.size ? [...formats].sort((a,b) => score(b)-score(a)) : formats
+  }
+}
+export type Ranking = ReturnType<typeof formatRanking>
