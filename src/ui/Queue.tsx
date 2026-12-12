@@ -116,7 +116,7 @@ export function Queue({session, settings, presets, close, choose, finished, noti
               </div>
             </div>
             {job.status === 'done' ? <div className="success"><Check size={18}/>{job.target.toUpperCase()}
-              {!merged && <IconButton label="حفظ الناتج" onClick={() => get([job.result!])}>{job.result?.path ? <FolderOpen size={17}/> : <Download size={17}/>}</IconButton>}
+              {!merged && <IconButton label={job.result?.path ? 'فتح موقع الملف' : 'حفظ الناتج'} onClick={() => get([job.result!])}>{job.result?.path ? <FolderOpen size={17}/> : <Download size={17}/>}</IconButton>}
             </div> : job.status === 'working' ? <span className="processing"><progress max={100} value={job.progress}/><bdi>{job.progress}%</bdi></span> : <>
               {merged && formats.length > 0 && <div className="reorder">
                 <IconButton label="تحريك لأعلى" disabled={working || !i} onClick={() => move(i,i-1)}><ArrowUp size={16}/></IconButton>
@@ -144,7 +144,9 @@ export function Queue({session, settings, presets, close, choose, finished, noti
         {types.includes('pdf') && group(current) === 'image' && <p className="queue-tip">ستُحفظ الصفحات في صورة واحدة طويلة.</p>}
         <OptionsForm value={opts} change={setOpts} tool={tool} types={types} target={current || valid[0].target} file={valid[0].file}/>
       </>}
-      {settings.folder && <p className="queue-tip">مجلد الحفظ: <bdi>{settings.folder}</bdi></p>}
+      {result.length === 1 && result[0].path
+        ? <p className="queue-tip">تم الحفظ في: <bdi dir="ltr" className="break-all">{result[0].path}</bdi></p>
+        : settings.folder && <p className="queue-tip">مجلد الحفظ: <bdi>{settings.folder}</bdi></p>}
     </>}
   </Modal>
 }

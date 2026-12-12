@@ -19,16 +19,10 @@ import { desktop, listen, registerDrops, rpc, send, syncSettings, type NativeEve
 import { runBatch } from './lib/batch'
 import { resultsZip } from './lib/convert'
 
-const examples: RecordItem[] = [
-  {id:'guide', input:'دليل الاستخدام.docx', name:'دليل الاستخدام.pdf', from:'docx', to:'pdf', date:0, originalSize:0, bytes: 97149, sample:true},
-  {id:'landscape', input:'Mountain-View.png', name:'Mountain-View.jpg', from:'png', to:'jpg', date:0, originalSize:0, bytes: 194220, sample:true},
-]
-
 export default function App() {
   const [page, setPage] = useState<Page>('home')
   const [settings, setSettings] = useStored('preferences', defaults, restoreSettings)
   const [presets, setPresets] = useStored('presets', initialPresets)
-  const [samples, setSamples] = useStored('samples', examples.map(r => r.id))
   const [history, setHistory] = useState<RecordItem[]>([])
   const [modal, setModal] = useState<'tools' | 'formats' | 'support' | 'help' | 'url' | 'wheel'>()
   const [session, setSession] = useState<Session>()
@@ -53,14 +47,13 @@ export default function App() {
   }
   const finished = useCallback((items: RecordItem[]) => {
     if (!settings.saveHistory || !items.length) return
-    setSamples([])
     setHistory(prev => [...items, ...prev].sort((a,b) => b.date-a.date))
     db().then(async conn => {
       const tx = conn.transaction('history','readwrite')
       await Promise.all(items.map(item => tx.store.put(item)))
       await tx.done
     }).catch(() => notify('تم التحويل لكن تعذّر حفظ السجل. نزّل النتائج قبل إغلاق الصفحة.'))
-  }, [settings.saveHistory, setSamples, notify])
+  }, [settings.saveHistory, notify])
   const watch = useWatch(settings, finished, notify)
   useEffect(() => {
     let mounted = true
@@ -83,7 +76,6 @@ export default function App() {
     } catch {notify('تعذّر ملء الشاشة هنا. استخدم F11 أو افتح التطبيق في نافذة مستقلة.')}
   }
   const removeHistory = async (id?: string) => {
-    setSamples(prev => prev.filter(item => id && item !== id))
     setHistory(prev => prev.filter(item => id && item.id !== id))
     try {
       const conn = await db()
@@ -225,7 +217,7 @@ export default function App() {
       window.removeEventListener('paste',paste); window.removeEventListener('keydown',key)
     }
   })
-  const historyProps = {items:history.length ? history : examples.filter(s => samples.includes(s.id)), more: () => go('history'), remove: removeHistory, start: () => choose()}
+  const historyProps = {items:history, more: () => go('history'), remove: removeHistory, start: () => choose()}
   const working = Object.values(activity)
   return <>
     <Topbar page={page} go={go} settings={settings} toggleDark={() => setSettings({...settings,dark: !settings.dark})} fullscreen={fullscreen} toggleFull={toggleFull} help={() => setModal('help')}/>

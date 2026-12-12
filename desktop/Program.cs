@@ -40,8 +40,10 @@ internal static class Program
             {
                 using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.CurrentUserOnly);
                 client.Connect(15000);
-                using var output = new StreamWriter(client, new UTF8Encoding(false)) {AutoFlush = true};
-                using var input = new StreamReader(client);
+                // The pipe owns its lifetime. Closing the reader before the writer flushes
+                // would turn a successful conversion into a "closed pipe" failure.
+                using var output = new StreamWriter(client, new UTF8Encoding(false), leaveOpen: true) {AutoFlush = true};
+                using var input = new StreamReader(client, leaveOpen: true);
                 output.WriteLine(JsonSerializer.Serialize(request));
                 var response = JsonSerializer.Deserialize<Reply>(input.ReadLine() ?? "null");
                 if (cli && !string.IsNullOrWhiteSpace(response?.Message)) Console.Error.WriteLine(response.Message);
@@ -98,8 +100,8 @@ internal static class Program
             try
             {
                 await server.WaitForConnectionAsync().ConfigureAwait(false);
-                using var input = new StreamReader(server);
-                using var output = new StreamWriter(server, new UTF8Encoding(false)) {AutoFlush = true};
+                using var input = new StreamReader(server, leaveOpen: true);
+                using var output = new StreamWriter(server, new UTF8Encoding(false), leaveOpen: true) {AutoFlush = true};
                 var request = JsonSerializer.Deserialize<Launch>(await input.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(10)) ?? "null");
                 if (request == null) continue;
                 var job = await window.Dispatcher.InvokeAsync(() => window.LaunchAsync(request));

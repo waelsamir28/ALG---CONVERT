@@ -15,7 +15,7 @@ async function engine(sources: SourceFile[], to: string, tool: Tool, opts: Optio
   const kind = group(ext)
   if (sources.some(f => !targets(extension(f.name), tool, desktop).includes(to))) throw new Error('صيغة غير متوافقة مع هذا الملف.')
   const repack = tool === 'archive' || (to === 'zip' && tool === 'compress') || kind === 'archive'
-  const media = kind === 'video' || kind === 'audio' || (ext === 'gif' && ['mp4','webm'].includes(to))
+  const media = kind === 'video' || kind === 'audio' || (ext === 'gif' && (tool === 'video' || ['mp4','webm'].includes(to)))
   // Hand off native-to-native jobs by token, without making copies in the WebView heap.
   if (desktop && first.token && !repack) {
     if (kind === 'document' && (opts.layout || !targets(ext).includes(to)) && ext !== 'pdf') {

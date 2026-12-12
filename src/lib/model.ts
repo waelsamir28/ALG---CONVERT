@@ -101,7 +101,7 @@ export type Job = {
 }
 export type RecordItem = {
   id: string; input: string; name: string; bytes: number; date: number; from: string; to: string
-  originalSize: number; blob?: Blob; path?: string; sample?: boolean
+  originalSize: number; blob?: Blob; path?: string
 }
 export type WatchFolder = {
   id: string; name: string; target: string; active: boolean; handle?: FileSystemDirectoryHandle

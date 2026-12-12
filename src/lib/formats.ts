@@ -128,7 +128,8 @@ export function mediaArgs(ext: string, to: string, opts: import('./model').Optio
   else if (to === 'mpeg') args.push('-r','25','-c:v','mpeg2video')
   else if (['mp4', 'mkv', 'mov', 'webm'].includes(to)) {
     const encoder = to === 'webm' ? 'libvpx-vp9' : opts.codec
-    args.push('-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-pix_fmt', 'yuv420p', '-c:v', encoder, '-crf', String(Math.round(46 - opts.quality * 0.3)))
+    // Keep the even-dimension padding path-free: the Windows bridge rejects '/' in arguments.
+    args.push('-vf', 'pad=ceil(iw*0.5)*2:ceil(ih*0.5)*2', '-pix_fmt', 'yuv420p', '-c:v', encoder, '-crf', String(Math.round(46 - opts.quality * 0.3)))
     if (encoder === 'libx264' || encoder === 'libx265') args.push('-preset', 'veryfast')
     if (encoder === 'libx265') args.push('-x265-params', 'pools=none:frame-threads=1:wpp=0')
     if (encoder === 'libaom-av1') args.push('-cpu-used', '8')

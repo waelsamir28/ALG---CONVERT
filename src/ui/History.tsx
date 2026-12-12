@@ -22,12 +22,6 @@ export function HistoryList({items, full, more, remove, start}: {
   function get(item: RecordItem) {
     if (item.path) send('reveal', {path: item.path})
     else if (item.blob) download(item.blob, item.name)
-    else if (item.sample) {
-      const link = document.createElement('a')
-      link.href = `./samples/${item.id}.${item.to}`
-      link.download = item.name
-      link.click()
-    }
   }
   return <section className={full ? 'history-page' : 'home-section'}>
     <div className="section-heading">
@@ -45,9 +39,7 @@ export function HistoryList({items, full, more, remove, start}: {
         <div className="formats"><FormatLabel ext={item.from}/><ArrowLeft size={15}/><FormatLabel ext={item.to}/></div>
         <bdi className="filesize latin" dir="ltr">{sizeLabel(item.bytes)}</bdi>
         <span className="success"><CheckCircle2 size={16}/>مكتمل</span>
-        <span className="time" title={item.sample ? 'نموذج محلي قابل للتنزيل' : new Date(item.date).toLocaleString('ar-EG')}>
-          {item.sample ? 'ملف تجريبي' : dateText(item.date)}
-        </span>
+        <span className="time" title={new Date(item.date).toLocaleString('ar-EG')}>{dateText(item.date)}</span>
         <div className="row-actions">
           <IconButton label={item.path ? 'فتح موقع الملف' : 'تنزيل ' + item.name} onClick={() => get(item)}>{item.path ? <FolderOpen size={19}/> : <Download size={19}/>}</IconButton>
           <IconButton label="تفاصيل التحويل" onClick={() => setCurrent(item)}><Ellipsis size={21}/></IconButton>
@@ -61,13 +53,12 @@ export function HistoryList({items, full, more, remove, start}: {
       <button className="primary" onClick={() => get(current)}>{current.path ? <><FolderOpen size={17}/>فتح موقع الملف</> : <><Download size={17}/>تنزيل الملف</>}</button>
       <button className="text-link danger" onClick={() => {remove(current.id); setCurrent(undefined)}}><Trash2 size={16}/>إزالة من السجل</button>
     </>}>
-      {current.sample && <p className="note">ملف تجريبي مرفق مع البرنامج لتجربة التنزيل. لا ينتمي إلى ملفاتك الشخصية.</p>}
       <dl className="record-detail">
         <div><dt>الملف الأصلي</dt><dd><bdi>{current.input}</bdi></dd></div>
         <div><dt>بعد التحويل</dt><dd><bdi>{current.name}</bdi></dd></div>
         <div><dt>حجم الناتج</dt><dd className="latin" dir="ltr">{sizeLabel(current.bytes)}</dd></div>
         {current.path && <div><dt>الموقع</dt><dd dir="ltr">{current.path}</dd></div>}
-        {!current.sample && <div><dt>وقت التحويل</dt><dd>{new Date(current.date).toLocaleString('ar-EG-u-nu-latn')}</dd></div>}
+        <div><dt>وقت التحويل</dt><dd>{new Date(current.date).toLocaleString('ar-EG-u-nu-latn')}</dd></div>
       </dl>
     </Modal>}
     {confirm && <Modal title="مسح سجل التحويلات؟" small onClose={() => setConfirm(false)} footer={<>
