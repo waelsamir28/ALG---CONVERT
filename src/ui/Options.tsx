@@ -5,7 +5,7 @@ import { extension, group, targets } from '../lib/formats'
 import { desktop, readNative } from '../lib/native'
 import { Checkbox, Select } from './Common'
 
-const needed: Tool[] = ['rename','word','transcribe','upscale','resize','rotate','pixel','crop','cutout','ocr','extract','watermark','protect','frame','trim','compress']
+const needed: Tool[] = ['rename','word','transcribe','data','subtitle','model','upscale','resize','rotate','pixel','crop','cutout','ocr','extract','watermark','protect','frame','trim','compress']
 function PreviewRegion({file, value: v}: {file: SourceFile; value: Options}) {
   const [url, setUrl] = useState('')
   useEffect(() => {

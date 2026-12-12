@@ -9,7 +9,7 @@ export type RadialAction = {tool: Tool; target?: string; preset?: Preset}
 type Sector = {action: RadialAction; label: string; short: string; icon: string}
 const toolLabels: Partial<Record<Tool,string>> = {
   cutout:'تفريغ', rotate:'تدوير', compress:'ضغط', ocr:'OCR', audio:'صوت', frame:'لقطة', archive:'ZIP', long:'صورة', number:'ترقيم', merge:'دمج PDF',
-  upscale:'تكبير', word:'Word', transcribe:'نص صوتي', rename:'تسمية',
+  upscale:'تكبير', word:'Word', transcribe:'نص صوتي', rename:'تسمية', data:'بيانات', subtitle:'ترجمة', model:'3D',
 }
 
 export function menuItems(types: string[], more: boolean, presets: Preset[], rank?: Ranking) {

@@ -33,7 +33,7 @@ internal sealed class Donut : Window, IDisposable
     System.Drawing.Point? start;
     string[] types = [];
     static readonly Dictionary<string,string> ToolNames = new() {
-        ["upscale"]="تكبير", ["word"]="Word", ["transcribe"]="نص صوتي", ["rename"]="تسمية",
+        ["upscale"]="تكبير", ["word"]="Word", ["transcribe"]="نص صوتي", ["rename"]="تسمية", ["data"]="بيانات", ["subtitle"]="ترجمة", ["model"]="3D",
         ["compress"]="ضغط", ["cutout"]="تفريغ", ["rotate"]="تدوير", ["merge"]="دمج PDF", ["ocr"]="OCR", ["audio"]="صوت",
         ["frame"]="لقطة", ["long"]="صورة", ["number"]="ترقيم", ["archive"]="ZIP"
     };

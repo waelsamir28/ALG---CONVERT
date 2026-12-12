@@ -5,7 +5,7 @@ namespace AlgConvert;
 
 internal static class Media
 {
-    static readonly HashSet<string> Flags = ["-v","-ss","-t","-i","-map_metadata","-map_chapters","-1","-frames:v","-vn","-b:a","-b:v","-maxrate","-bufsize","-c:a","-vf","-an","-pix_fmt","-c:v","-crf","-preset","-x265-params","-cpu-used","-r","-ar","-q:a","-cq","-rc","-global_quality","-look_ahead","-quality","-qp_p_i","-qp_p_b"];
+    static readonly HashSet<string> Flags = ["-v","-ss","-t","-i","-map","-c:s","-map_metadata","-map_chapters","-1","-frames:v","-vn","-b:a","-b:v","-maxrate","-bufsize","-c:a","-vf","-an","-pix_fmt","-c:v","-crf","-preset","-x265-params","-cpu-used","-r","-ar","-q:a","-cq","-rc","-global_quality","-look_ahead","-quality","-qp_p_i","-qp_p_b"];
     static readonly HashSet<string> AudioTargets = ["mp3","aac","m4a","opus","ogg","wma","aiff","ac3","flac","wav"];
 
     public static bool Hardware(string value) => value.EndsWith("_nvenc",StringComparison.Ordinal) || value.EndsWith("_qsv",StringComparison.Ordinal) || value.EndsWith("_amf",StringComparison.Ordinal);

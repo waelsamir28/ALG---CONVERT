@@ -43,7 +43,7 @@ for (const file of readdirSync('node_modules/tesseract.js-core')) {
 for (const lang of ['ara', 'eng']) copy(`@tesseract.js-data/${lang}/4.0.0_best_int/${lang}.traineddata.gz`)
 
 for (const [name, pkg] of Object.entries({
-  heif: 'libheif-js/wasm-bundle.js', fonts: 'fonteditor-core', trace: 'imagetracerjs', mobi: '@lingo-reader/mobi-parser', dxf: 'dxf',
+  heif: 'libheif-js/wasm-bundle.js', fonts: 'fonteditor-core', trace: 'imagetracerjs', mobi: '@lingo-reader/mobi-parser', dxf: 'dxf', model3d: 'src/lib/model3d-engine.ts',
 })) {
   await build({ entryPoints: [pkg], outfile: `${root}/${name}.js`, platform: 'browser',
     bundle: true, format: 'esm', minify: true, external: ['fs', 'path', 'crypto', 'url', 'module'] })

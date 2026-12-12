@@ -6,20 +6,29 @@ export const raw = words('raw 3fr arw bay cr2 cr3 crw dcr dng erf fff iiq k25 kd
 export const pictures = words('jpg png webp avif heic heif bmp tiff ico svg psd gif jxl apng tga jp2 jng jps pcx exr hdr cur dds psb xcf mng pnm pbm pgm ppm pam qoi wbmp xbm xpm dcm fits mat ase aseprite art avs cal cals cin cut dcx dpx dxt1 dxt5 farbfeld fts hrz icb icn icon ipl j2c j2k jpc miff mpo mtv otb palm pcd pct pfm pgx pict pix ptif ras rgf rla rle sgi sixel sun vda vicar viff vst wpg xv svgz').concat(raw)
 export const videos = words('mp4 mkv avi mov webm m4v mpeg mpg wmv flv f4v 3gp 3g2 ts mts m2ts divx m2v mxf asf vob ogv rm rmvb amv dv mjpeg mjpg h264 hevc h265 av1 ivf y4m nsv nut swf m1v m2p m2t mod tod 264 265 3gpp 3gpp2 mpegts mk3d')
 export const audio = words('mp3 wav aac flac ogg m4a opus wma aif aiff alac mka oga ac3 eac3 mp2 amr ape aifc au caf dts dtshd m4b m4r ra snd spx tta voc wv wavpack a52 mpa mpc mp1 mpga adts truehd tak gsm')
-export const sheets = words('xlsx xls csv xlsb xlsm xml ods dif dbf slk numbers fods tsv xlt xltx xltm prn')
-export const texts = words('txt html md rtf docx pptx odt odp epub mobi azw3 fb2 xhtml xml json log yaml yml tex srt vtt ass ini')
+export const sheets = words('xlsx xls xlsb xlsm ods dif dbf slk numbers fods xlt xltx xltm prn')
+export const structuredFormats = words('json jsonl yaml yml toml xml csv tsv vcf')
+export const subtitleFormats = words('srt ass ssa vtt smi lrc ttml')
+export const emailFormats = words('eml')
+export const modelFormats = words('glb gltf stl obj 3mf ply fbx')
+export const texts = words('txt html md rtf docx pptx odt odp epub mobi azw3 fb2 xhtml log tex ini')
 const office = words('doc ppt pps ppsx dot dotx pot potx docm pptm')
 const archives = words('zip rar 7z tar tgz bz2 gz xz bzip2 lzma cpio cab arj apk deb rpm wim iso dmg vhd vhdx xar lzh lha z txz tbz tbz2 squashfs jar war aab xpi lzma86 swm esd ar chm zst')
 const fonts = words('ttf otf woff woff2 eot')
-const drawings = words('dxf dwg stl obj')
-const maps = words('gpx kml geojson')
-const aliases: Record<string, string> = { jpeg: 'jpg', jfif: 'jpg', jpe: 'jpg', tif: 'tiff', markdown: 'md', htm: 'html', wave: 'wav' }
+const drawings = words('dxf dwg')
+const maps = words('gpx kml kmz geojson')
+export const vectorFiles = words('ai eps ps cdr vsdx emf wmf')
+export const imagesAndVectors = [...pictures, ...vectorFiles]
+export const aliases: Record<string, string> = { jpeg: 'jpg', jfif: 'jpg', jpe: 'jpg', tif: 'tiff', markdown: 'md', htm: 'html', wave: 'wav' }
 export const groups: Record<string, string[]> = {
-  image: pictures, video: videos, audio, document: ['pdf', ...texts, ...office, ...sheets], archive: archives, font: fonts, drawing: drawings, map: maps,
+  image: pictures, video: videos, audio, subtitle: subtitleFormats, pdf: ['pdf'],
+  document: [...texts, ...office], email: emailFormats, spreadsheet: sheets, data: structuredFormats,
+  archive: archives, font: fonts, drawing: drawings, model: modelFormats, map: maps,
 }
 export const groupTitles: Record<string, string> = {
-  image: 'الصور والتصميم', video: 'الفيديو', audio: 'الصوت', document: 'المستندات والكتب',
-  archive: 'الأرشيفات', font: 'الخطوط', drawing: 'الرسومات والنماذج', map: 'الخرائط',
+  image: 'الصور والتصميم', video: 'الفيديو', audio: 'الصوت', subtitle: 'الترجمات', pdf: 'ملفات PDF',
+  document: 'المستندات والكتب', email: 'البريد الإلكتروني', spreadsheet: 'الجداول الحسابية', data: 'البيانات المنظمة',
+  archive: 'الأرشيفات', font: 'الخطوط', drawing: 'رسومات CAD', model: 'النماذج ثلاثية الأبعاد', map: 'البيانات الجغرافية',
 }
 const lookup = new Map(Object.entries(groups).flatMap(([key, list]) => list.map(ext => [ext, key] as const)))
 export const group = (ext: string) => lookup.get(ext) || 'other'
@@ -32,18 +41,47 @@ export const imageTargets = words('jpg png webp pdf svg ico avif bmp tiff gif ps
 export const audioTargets = words('mp3 wav aac flac ogg m4a opus wma aiff ac3')
 export const videoTargets = words('mp4 mkv avi mov webm gif mpeg flv ogv')
 export const docTargets = words('pdf txt docx md html rtf epub')
+export const structuredTargets = words('json jsonl yaml yml toml xml csv tsv vcf xlsx xls ods pdf txt html')
+export const subtitleTargets = words('srt ass ssa vtt smi lrc ttml')
+export const mapTargets = words('geojson kml kmz gpx csv json xlsx zip')
+export const modelTargets = words('glb gltf stl obj 3mf ply')
+export const emailTargets = words('txt html pdf json zip')
 const archiveTargets = words('zip 7z tar')
-const tableTargets = words('xlsx xls csv ods xlsb tsv html json pdf txt dbf')
-export const outputChoices = Array.from(new Set([...imageTargets, ...audioTargets, ...videoTargets, ...docTargets, ...archiveTargets, ...tableTargets, 'ttf', 'woff', 'woff2', 'dxf', 'obj', 'stl', ...maps]))
-export const shortTools: Tool[] = ['upscale','word','transcribe','rename','compress','cutout','rotate','merge','ocr','audio','frame','long','number','archive']
+const tableTargets = words('xlsx xls xlsb csv ods tsv html json jsonl yaml toml xml pdf txt')
+export const outputChoices = Array.from(new Set([...imageTargets, ...audioTargets, ...videoTargets, ...docTargets, ...structuredTargets, ...subtitleTargets, ...modelTargets, ...archiveTargets, ...tableTargets, 'ttf', 'woff', 'woff2', 'dxf', ...maps]))
+export const shortTools: Tool[] = ['upscale','word','transcribe','subtitle','data','model','rename','compress','cutout','rotate','merge','ocr','audio','frame','long','number','archive']
+
+function dataConversions(ext: string, includeText = true) {
+  if (!structuredFormats.includes(ext) && !sheets.includes(ext)) return []
+  const base = sheets.includes(ext) ? tableTargets : structuredTargets
+  const docs = includeText && ['json','jsonl','yaml','yml','toml','xml','vcf'].includes(ext) ? ['docx','epub','md','rtf'] : []
+  return [...new Set([...base,...docs])].filter(target => target !== ext)
+}
 
 export function targets(ext: string, tool: Tool = 'convert', native = false): string[] {
   const kind = group(ext)
   if (tool === 'rename') return ext ? [ext] : []
+  if (tool === 'data') return dataConversions(ext)
+  if (tool === 'model') return modelFormats.includes(ext) ? modelTargets.filter(target => target !== ext) : []
   const pdf = ext === 'pdf'
   const image = kind === 'image'
   const video = kind === 'video'
   const sound = kind === 'audio'
+  if (tool === 'subtitle') {
+    if (subtitleFormats.includes(ext)) return [...subtitleTargets,'txt','json'].filter(target => target !== ext)
+    return native && video ? ['srt','ass','vtt'] : []
+  }
+  if (tool === 'map') {
+    if (ext === 'zip') return mapTargets.filter(target => target !== 'zip')
+    if (ext === 'csv') return mapTargets.filter(target => target !== 'csv' && target !== 'shp')
+    if (ext === 'json') return mapTargets.filter(target => target !== 'json' && target !== 'shp')
+    if (maps.includes(ext)) return mapTargets.filter(target => target !== ext && target !== 'shp')
+    return []
+  }
+  if (emailFormats.includes(ext)) return emailTargets
+  if (subtitleFormats.includes(ext)) return [...subtitleTargets,'txt','json'].filter(target => target !== ext)
+  if (structuredFormats.includes(ext) || sheets.includes(ext)) return dataConversions(ext)
+  if (modelFormats.includes(ext)) return modelTargets.filter(target => target !== ext)
   if (tool === 'archive') return archiveTargets
   if (tool === 'word') return pdf ? ['docx'] : []
   if (tool === 'upscale') return image ? ['png','jpg','webp'] : []
@@ -71,8 +109,8 @@ export function targets(ext: string, tool: Tool = 'convert', native = false): st
     if (tool !== 'convert' && tool !== 'image') return list.filter(t => !['pdf', 'svg'].includes(t))
     return ext === 'gif' ? [...list, 'mp4', 'webm', 'txt'] : [...list, 'txt']
   }
-  if (pdf) return ['jpg', 'png', 'txt', 'docx', 'webp', 'md', 'html', 'pdf']
-  if (video) return [...videoTargets, ...audioTargets, 'jpg', 'png', ...(native ? ['txt'] : [])]
+  if (pdf) return ['jpg', 'png', 'txt', 'docx', 'webp', 'md', 'html', 'epub', 'pptx', 'pdf']
+  if (video) return [...videoTargets, ...audioTargets, 'jpg', 'png', ...(native ? ['txt','srt','ass','vtt'] : [])]
   if (sound) return native ? [...audioTargets, 'txt'] : audioTargets
   if (sheets.includes(ext)) return tableTargets
   if (ext === 'json') return [...docTargets, 'xlsx', 'csv']
@@ -87,7 +125,7 @@ export function targets(ext: string, tool: Tool = 'convert', native = false): st
   if (ext === 'dwg') return ['dxf', 'svg']
   if (ext === 'dxf') return ['svg']
   if (kind === 'drawing') return [ext === 'stl' ? 'obj' : 'stl']
-  if (kind === 'map') return maps.filter(t => t !== ext)
+  if (kind === 'map') return mapTargets.filter(t => t !== 'shp' && t !== ext)
   return []
 }
 
@@ -109,7 +147,12 @@ const mime: Record<string, string> = {
   ico: 'image/x-icon', bmp: 'image/bmp', tiff: 'image/tiff', heic: 'image/heic', pdf: 'application/pdf',
   mp3: 'audio/mpeg', aac: 'audio/aac', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', mp4: 'video/mp4', avi: 'video/x-msvideo',
   mkv: 'video/x-matroska', mov: 'video/quicktime', webm: 'video/webm', zip: 'application/zip', txt: 'text/plain', html: 'text/html',
-  csv: 'text/csv', md: 'text/markdown', json: 'application/json', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  csv: 'text/csv', tsv:'text/tab-separated-values', md: 'text/markdown', json: 'application/json', jsonl:'application/x-ndjson',
+  yaml:'application/yaml', yml:'application/yaml', toml:'application/toml', xml:'application/xml', vcf:'text/vcard',
+  srt:'text/plain', ass:'text/plain', ssa:'text/plain', vtt:'text/vtt', smi:'application/xml', lrc:'text/plain', ttml:'application/xml',
+  eml:'message/rfc822', geojson:'application/geo+json', gpx:'application/gpx+xml', kml:'application/vnd.google-earth.kml+xml',
+  kmz:'application/vnd.google-earth.kmz', glb:'model/gltf-binary', gltf:'model/gltf+json', stl:'model/stl', ply:'application/octet-stream',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 }
 export const contentType = (target: string) => mime[target] || 'application/octet-stream'

@@ -15,10 +15,10 @@ internal sealed class Engines(Files files, bool unattended, Action<string> notic
     readonly SemaphoreSlim installing = new(1);
     static readonly HashSet<string> OfficeTargets = ["pdf","txt","rtf","doc","docx","odt","html","epub","ppt","pptx","odp","xls","xlsx","csv","ods"];
     static readonly HashSet<string> OfficeInputs = ["docx","doc","odt","ppt","pptx","odp","pps","ppsx","dot","dotx","docm","pptm","pot","potx","rtf","txt","ods","xls","xlsx","csv","xlsb","xlsm"];
-    static readonly HashSet<string> MediaTargets = ["mp4","mkv","mov","avi","wmv","mp3","flac","wav","webm","aac","m4a","wma","aiff","ac3","ogg","opus","gif","jpg","png","flv","ogv","mpeg"];
+    static readonly HashSet<string> MediaTargets = ["mp4","mkv","mov","avi","wmv","mp3","flac","wav","webm","aac","m4a","wma","aiff","ac3","ogg","opus","gif","jpg","png","flv","ogv","mpeg","srt","ass","vtt"];
     static readonly HashSet<string> AudioInputs = ["mp3","wav","aac","flac","ogg","m4a","opus","wma","aif","aiff","alac","mka","oga","ac3","eac3","mp2","amr","ape","caf","dts","m4b","ra","spx","tta","voc","wv","gsm"];
     static readonly HashSet<string> VideoInputs = ["mp4","mkv","avi","mov","webm","m4v","mpeg","mpg","wmv","flv","f4v","3gp","3g2","ts","mts","m2ts","divx","m2v","mxf","asf","vob","ogv","rm","rmvb","amv","dv","mjpeg","mjpg","h264","hevc","h265","av1","ivf","y4m","nsv","nut","swf"];
-    static readonly HashSet<string> MediaFlags = ["-v","-ss","-t","-i","-map_metadata","-map_chapters","-1","-frames:v","-vn","-b:a","-b:v","-maxrate","-bufsize","-c:a","-vf","-an","-pix_fmt","-c:v","-crf","-preset","-x265-params","-cpu-used","-r","-ar","-q:a","-cq","-rc","-global_quality","-look_ahead","-quality","-qp_p_i","-qp_p_b"];
+    static readonly HashSet<string> MediaFlags = ["-v","-ss","-t","-i","-map","-c:s","-map_metadata","-map_chapters","-1","-frames:v","-vn","-b:a","-b:v","-maxrate","-bufsize","-c:a","-vf","-an","-pix_fmt","-c:v","-crf","-preset","-x265-params","-cpu-used","-r","-ar","-q:a","-cq","-rc","-global_quality","-look_ahead","-quality","-qp_p_i","-qp_p_b"];
     static string Name(bool office) => office ? "LibreOffice 26.8.3" : "FFmpeg 9.1";
     static string Home(bool office) => Path.Combine(Program.Data, "Engines", Name(office));
     static string Executable(bool office) => Path.Combine(Home(office), office ? @"program\soffice.com" : "ffmpeg.exe");

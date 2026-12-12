@@ -1,5 +1,5 @@
 import { zip } from 'fflate'
-import { baseName, contentType, extension, group, mediaArgs, sanitize, targets } from './formats'
+import { baseName, contentType, emailFormats, extension, group, mediaArgs, modelFormats, sanitize, sheets, structuredFormats, structuredTargets, subtitleFormats, targets } from './formats'
 import type { Options, RecordItem, Tool, SourceFile } from './model'
 import { uid } from './model'
 import { desktop, readNative, rpc, saveNative, type NativeFile } from './native'
@@ -8,19 +8,29 @@ import { processImage, runWorker, type Progress } from './processing'
 import { modifyPDF, pdfPicture, recognize } from './pdf'
 import { pdfWord } from './word'
 import { convertDocument } from './documents'
-import { mapFile, modelFile } from './geometry'
+import { mapFile } from './geometry'
 import { mediaDuration } from './media'
+import { structuredFile } from './structured'
+import { subtitleFile } from './subtitles'
+import { convertEmail } from './email'
+import { pdfSlides } from './presentation'
 
 async function engine(sources: SourceFile[], to: string, tool: Tool, opts: Options, progress: Progress, signal?: AbortSignal) {
   const [first] = sources
   const ext = extension(first.name)
   const kind = group(ext)
   if (sources.some(f => !targets(extension(f.name), tool, desktop).includes(to))) throw new Error('صيغة غير متوافقة مع هذا الملف.')
-  const repack = tool === 'archive' || (to === 'zip' && tool === 'compress') || kind === 'archive'
+  const repack = tool === 'archive' || (to === 'zip' && tool === 'compress') || (kind === 'archive' && tool !== 'map')
+  const mapConversion = tool === 'map' || kind === 'map'
   const media = kind === 'video' || kind === 'audio' || (ext === 'gif' && (tool === 'video' || ['mp4','webm'].includes(to)))
   // Hand off native-to-native jobs by token, without making copies in the WebView heap.
   if (desktop && first.token && !repack) {
-    if (tool === 'transcribe' && media && to === 'txt') return rpc<NativeFile>('engine', {token:first.token, engine:'transcribe', to, language:opts.speech},undefined,signal)
+    if (kind === 'video' && ['srt','ass','vtt'].includes(to)) {
+      const codec=to==='vtt'?'webvtt':to
+      const args=['-v','error',...(opts.start?['-ss',String(opts.start)]:[]),'-i',`input.${ext}`,...(opts.duration?['-t',String(opts.duration)]:[]),'-map','0:s:0','-c:s',codec,`output.${to}`]
+      return rpc<NativeFile>('engine',{token:first.token,engine:'ffmpeg',args,to},undefined,signal)
+    }
+    if (media && to === 'txt') return rpc<NativeFile>('engine', {token:first.token, engine:'transcribe', to, language:opts.speech},undefined,signal)
     if (media && (first.size > 100 * 1024 * 1024 || opts.codec !== 'libx264' || opts.maxMB > 0 || opts.gpu !== 'cpu')) {
       return rpc<NativeFile>('engine', {token:first.token, engine:'ffmpeg', args:mediaArgs(ext,to,opts), fallbackArgs:mediaArgs(ext,to,{...opts,gpu:'cpu'}), maxMB:opts.maxMB, to},undefined,signal)
     }
@@ -38,9 +48,18 @@ async function engine(sources: SourceFile[], to: string, tool: Tool, opts: Optio
   }
   if (!file.size) throw new Error('الملف فارغ.')
   if (tool === 'rename') return file
+  if (mapConversion) return mapFile(file,ext,to)
+  if (emailFormats.includes(ext)) return convertEmail(file,to,signal)
+  if (subtitleFormats.includes(ext)) return subtitleFile(file,ext,to)
+  if (modelFormats.includes(ext)) return runWorker('model3d',{file,ext,to},progress,signal)
+  if (structuredFormats.includes(ext)||sheets.includes(ext)) {
+    if (structuredTargets.includes(to)) return structuredFile(file,ext,to,signal)
+    if (structuredFormats.includes(ext)) return convertDocument(file,to,opts.pages,progress,signal)
+  }
   if (tool === 'ocr' || (kind === 'image' && to === 'txt')) return recognize(file, opts, progress, signal)
   if (tool === 'merge' || (ext === 'pdf' && ['zip','pdf'].includes(to)) || (kind === 'image' && to === 'pdf')) return modifyPDF(files, tool, opts, progress, signal)
   if (ext === 'pdf' && ['jpg','png','webp'].includes(to)) return pdfPicture(file, to, opts, progress, signal)
+  if (ext === 'pdf' && to === 'pptx') return pdfSlides(file,opts,progress,signal)
   if (media) {
     const duration = opts.maxMB > 0 ? await mediaDuration(file, first.name) : 0
     const args = mediaArgs(ext, to, opts, duration)
@@ -57,9 +76,8 @@ async function engine(sources: SourceFile[], to: string, tool: Tool, opts: Optio
     return processImage(file, to, opts, tool === 'compress', progress, signal)
   }
   if (ext === 'pdf' && to === 'docx' && opts.wordMode !== 'plain') return pdfWord(file, opts, progress, signal)
+  if (ext === 'pdf' && ['txt','docx','epub','md','html','rtf'].includes(to)) return convertDocument(file,to,opts.pages,progress,signal)
   if (kind === 'document') return convertDocument(file, to, opts.pages, progress, signal)
-  if (kind === 'map') return mapFile(file, ext, to)
-  if (ext === 'obj' || ext === 'stl') return modelFile(file, to)
   if (kind === 'drawing' || kind === 'font') return runWorker(kind, {file, ext, to}, progress, signal)
   throw new Error('هذا الملف غير مدعوم.')
 }

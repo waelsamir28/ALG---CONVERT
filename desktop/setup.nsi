@@ -19,6 +19,10 @@ VIAddVersionKey "LegalCopyright" "© وائل الجمال"
 !include "LogicLib.nsh"
 !define MUI_ICON "App.ico"
 !define MUI_UNICON "App.ico"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_BITMAP "Header.bmp"
+!define MUI_HEADERIMAGE_UNBITMAP "Header.bmp"
+!define MUI_HEADERIMAGE_RIGHT
 !define MUI_WELCOMEFINISHPAGE_BITMAP "Welcome.bmp"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\alg-convert.exe"
 !define UninstallKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\ALG-CONVERT"

@@ -53,7 +53,7 @@ jobs:
             $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $env:PFX_PASSWORD)
             $sdk = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1).DirectoryName
             New-Item -Type Directory artifacts/identity | Out-Null
-            Copy-Item public/art/alg.png artifacts/identity/Logo.png
+            Copy-Item public/art/brand-square.png artifacts/identity/Logo.png
             [xml]$manifest = Get-Content desktop/shell/AppxManifest.xml -Raw -Encoding utf8
             $manifest.Package.Identity.Publisher = $cert.Subject
             $manifest.Save("$pwd\artifacts\identity\AppxManifest.xml")

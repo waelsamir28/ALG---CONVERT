@@ -53,7 +53,7 @@ export type Category = keyof typeof categories
 export type Tool = 'convert' | 'image' | 'compress' | 'merge' | 'video' | 'audio' | 'ocr' |
   'resize' | 'rotate' | 'cutout' | 'trace' | 'crop' | 'pixel' | 'split' | 'extract' |
   'watermark' | 'number' | 'protect' | 'long' | 'pdfCompress' | 'trim' | 'frame' | 'archive' |
-  'document' | 'font' | 'drawing' | 'map' | 'upscale' | 'word' | 'transcribe' | 'rename'
+  'document' | 'font' | 'drawing' | 'map' | 'model' | 'data' | 'subtitle' | 'upscale' | 'word' | 'transcribe' | 'rename'
 
 export const tools: Record<Tool, { title: string; description: string; category: Category }> = {
   convert: { title: 'تحويل الملفات', description: 'اختر ملفاتك ثم حدّد الصيغة المطلوبة لكل ملف.', category: 'extra' },
@@ -86,7 +86,10 @@ export const tools: Record<Tool, { title: string; description: string; category:
   document: { title: 'تحويل المستندات', description: 'حوّل النصوص والجداول والمستندات والكتب الإلكترونية.', category: 'docs' },
   font: { title: 'تحويل الخطوط', description: 'حوّل الخطوط للاستخدام على الويب وسطح المكتب.', category: 'extra' },
   drawing: { title: 'الرسومات والنماذج', description: 'حوّل الرسومات الهندسية والنماذج ثلاثية الأبعاد.', category: 'extra' },
-  map: { title: 'تحويل الخرائط', description: 'حوّل المسارات والإحداثيات بين ملفات الخرائط.', category: 'extra' },
+  map: { title: 'تحويل الخرائط', description: 'حوّل المسارات والإحداثيات بين ملفات الخرائط وملفات Shapefile المضغوطة.', category: 'extra' },
+  data: { title: 'تحويل البيانات المنظمة', description: 'حوّل JSON وJSONL وYAML وTOML وXML وCSV وTSV وvCard والجداول.', category: 'docs' },
+  subtitle: { title: 'تحويل واستخراج الترجمات', description: 'حوّل ملفات SRT وASS وWebVTT وغيرها، أو استخرج مسار ترجمة من فيديو في Windows.', category: 'docs' },
+  model: { title: 'تحويل النماذج ثلاثية الأبعاد', description: 'حوّل OBJ وSTL وPLY و3MF وFBX وGLTF/GLB محليًا. التحويل إلى STL يفقد المواد والألوان.', category: 'extra' },
 }
 
 export const quickTools: Tool[] = ['image', 'compress', 'merge', 'video', 'audio', 'ocr']

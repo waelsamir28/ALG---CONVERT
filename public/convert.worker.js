@@ -228,6 +228,10 @@ async function font({file, ext, to}) {
   if (to === 'eot') return new Blob([lib.ttf2eot(sfnt)])
   return new Blob([sfnt])
 }
+async function model3d({file, ext, to}) {
+  const {convertModel3d} = await load('model3d.js')
+  return convertModel3d(file,ext,to)
+}
 async function drawing({file, ext, to}) {
   if (ext === 'dxf' && !(await file.slice(0, 24).text()).startsWith('AutoCAD Binary DXF')) {
     const {default: dxf} = await load('dxf.js')
@@ -248,7 +252,7 @@ async function drawing({file, ext, to}) {
   try { return new Blob([lib.dwg_to_svg(lib.convert(ptr))]) } finally { lib.dwg_free(ptr) }
 }
 
-const engines = {picture, media, archive, font, drawing}
+const engines = {picture, media, archive, font, drawing, model3d}
 self.onmessage = async ({data}) => {
   try {
     progress(7)
