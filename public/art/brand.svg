@@ -1,12 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>ALG-CONVERT</title>
   <defs>
-    <linearGradient id="a" x1="4" y1="28" x2="38" y2="7" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#1955e9"/><stop offset=".55" stop-color="#2890ff"/><stop offset="1" stop-color="#4bc3ff"/>
+    <linearGradient id="tile" x1="37" y1="6" x2="197" y2="247" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#16bafa"/><stop offset=".49" stop-color="#1964f5"/><stop offset="1" stop-color="#4223cf"/>
     </linearGradient>
-    <linearGradient id="b" x1="11" y1="41" x2="44" y2="17" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#5046ec"/><stop offset=".55" stop-color="#2757ef"/><stop offset="1" stop-color="#138cff"/>
+    <radialGradient id="light" cx=".12" cy="0" r=".8">
+      <stop stop-color="#b2fbff" stop-opacity=".28"/><stop offset="1" stop-color="#63caff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#b6fbff" stop-opacity=".6"/><stop offset=".55" stop-color="#78baff" stop-opacity=".07"/>
+      <stop offset="1" stop-color="#938fff" stop-opacity=".45"/>
     </linearGradient>
+    <linearGradient id="paper" x1="85" y1="37" x2="153" y2="222" gradientUnits="userSpaceOnUse">
+      <stop stop-color="white"/><stop offset=".6" stop-color="#f1faff"/><stop offset="1" stop-color="#c6e8ff"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="145" y1="85" x2="181" y2="51" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#04bfe9"/><stop offset=".54" stop-color="#51f4f3"/><stop offset="1" stop-color="#cefffb"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="83" y1="87" x2="172" y2="187" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0b97fc"/><stop offset=".5" stop-color="#185af1"/><stop offset="1" stop-color="#4931db"/>
+    </linearGradient>
+    <path id="base" d="M80 5H176C226 5 251 30 251 80V171C251 221 226 246 176 246H80C30 246 5 221 5 171V80C5 30 30 5 80 5Z"/>
+    <path id="page" d="M53 58Q53 35 76 35H139Q148 35 154 41L197 84Q203 90 203 99V194Q203 217 180 217H76Q53 217 53 194Z"/>
+    <clipPath id="sheet"><use href="#page"/></clipPath>
+    <filter id="shadow" x="-.4" y="-.4" width="1.8" height="1.8"><feGaussianBlur stdDeviation="7"/></filter>
   </defs>
-  <path fill="url(#a)" d="M3 25C3 13.4 11.5 5.4 22.3 5.4H29V2.2c0-1.2 1.4-1.8 2.3-1.1l11.3 9a1.8 1.8 0 0 1 0 2.8l-11.3 9c-.9.7-2.3.1-2.3-1.1v-3.3h-9.2c-7.7 0-13.3 4-16.8 12.6z"/>
-  <path fill="url(#b)" d="M45 23c0 11.6-8.5 19.6-19.3 19.6H19v3.2c0 1.2-1.4 1.8-2.3 1.1l-11.3-9a1.8 1.8 0 0 1 0-2.8l11.3-9c.9-.7 2.3-.1 2.3 1.1v3.3h9.2c7.7 0 13.3-4 16.8-12.6z"/>
+  <use href="#base" y="5" fill="#251b9e"/>
+  <use href="#base" fill="url(#tile)"/>
+  <use href="#base" fill="url(#light)"/>
+  <use href="#base" stroke="url(#rim)" stroke-width="3"/>
+  <use href="#page" y="11" fill="#092384" opacity=".52" filter="url(#shadow)"/>
+  <use href="#page" y="4" fill="#98c6ff"/>
+  <use href="#page" fill="url(#paper)"/>
+  <g clip-path="url(#sheet)">
+    <path d="M147 30V72Q147 95 170 95H210V30Z" fill="#a2caff" opacity=".6"/>
+    <path d="M147 30V67Q147 89 169 89H210V30Z" fill="url(#fold)"/>
+  </g>
+  <path transform="translate(0 5)" fill="url(#ink)" d="M77 139C77 112 94 96 120 96H137V87C137 83 141 81 144 84L172 106Q177 110 172 114L144 136C141 139 137 137 137 133V124H119C99 124 87 131 81 143Q77 148 77 139ZM179 135C179 162 162 178 136 178H119V187C119 191 115 193 112 190L84 168Q79 164 84 160L112 138C115 135 119 137 119 141V150H137C157 150 169 143 175 131Q179 126 179 135Z"/>
 </svg>
