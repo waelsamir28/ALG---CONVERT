@@ -1,0 +1,8 @@
+node_modules/
+dist/
+public/engines/
+desktop/**/bin/
+desktop/**/obj/
+artifacts/
+*.user
+.vs/

@@ -1,0 +1,119 @@
+import { wheelDefaults, wheelPreferences, type WheelStyle } from './wheel'
+
+export type Page = 'home' | 'presets' | 'watch' | 'history' | 'settings'
+export type Shortcut = 'Ctrl' | 'Alt' | 'Shift'
+export type Settings = {
+  dark: boolean; shortcut: Shortcut; radial: boolean; concurrency: number; strip: boolean
+  keepDates: boolean; overwrite: boolean; folder: string; tray: boolean; saveHistory: boolean
+  wheel: WheelStyle
+}
+export const defaults: Settings = {
+  dark: false, shortcut: 'Ctrl', radial: true, concurrency: 3, strip: true,
+  keepDates: true, overwrite: false, folder: '', tray: true, saveHistory: true,
+  wheel: wheelDefaults,
+}
+export const restoreSettings = (saved: Partial<Settings>): Settings => ({...defaults, ...saved, wheel:wheelPreferences(saved?.wheel)})
+
+export interface Options {
+  quality: number; width: number; height: number; percent: number; dpi: number; strip: boolean
+  rotate: number; mirror: boolean; vertical: boolean; gray: boolean; removeBg: boolean; tolerance: number
+  region: 'none' | 'crop' | 'pixel'; x: number; y: number; w: number; h: number
+  pages: string; text: string; password: string; lang: string; start: number; duration: number
+  codec: string; name: string; layout: boolean
+}
+export const standard: Options = {
+  quality: 88, width: 0, height: 0, percent: 100, dpi: 0, strip: true,
+  rotate: 0, mirror: false, vertical: false, gray: false, removeBg: false, tolerance: 38,
+  region: 'none', x: 25, y: 25, w: 50, h: 50,
+  pages: '', text: '', password: '', lang: 'ara+eng', start: 0, duration: 0,
+  codec: 'libx264', name: '', layout: false,
+}
+
+export type Preset = {
+  id: string; title: string; target: string; pinned: boolean; options: Partial<Options>
+}
+export const initialPresets: Preset[] = [
+  { id: 'photo', title: 'صور للمشاركة', target: 'jpg', pinned: false, options: { quality: 80, width: 1200, strip: true } },
+  { id: 'web', title: 'صور الويب', target: 'webp', pinned: false, options: { quality: 85, strip: true } },
+  { id: 'doc', title: 'مستند للطباعة', target: 'pdf', pinned: false, options: { quality: 95 } },
+  { id: 'music', title: 'صوت عالي الجودة', target: 'mp3', pinned: false, options: { quality: 100 } },
+]
+
+export const categories = {
+  images: 'الصور والتصميم', pdf: 'ملفات PDF', media: 'الصوت والفيديو',
+  docs: 'المستندات والكتب', extra: 'أدوات أخرى',
+}
+export type Category = keyof typeof categories
+export type Tool = 'convert' | 'image' | 'compress' | 'merge' | 'video' | 'audio' | 'ocr' |
+  'resize' | 'rotate' | 'cutout' | 'trace' | 'crop' | 'pixel' | 'split' | 'extract' |
+  'watermark' | 'number' | 'protect' | 'long' | 'pdfCompress' | 'trim' | 'frame' | 'archive' |
+  'document' | 'font' | 'drawing' | 'map'
+
+export const tools: Record<Tool, { title: string; description: string; category: Category }> = {
+  convert: { title: 'تحويل الملفات', description: 'اختر ملفاتك ثم حدّد الصيغة المطلوبة لكل ملف.', category: 'extra' },
+  image: { title: 'تحويل الصور', description: 'غيّر صيغة الصور أو عدّل الأبعاد والجودة قبل التحويل.', category: 'images' },
+  compress: { title: 'ضغط الملفات', description: 'قلّل حجم الصور والوسائط وملفات PDF أو اجمع ملفاتك في أرشيف ZIP.', category: 'extra' },
+  merge: { title: 'دمج PDF', description: 'اجمع ملفات PDF والصور في مستند واحد. استخدم الأسهم لترتيب الملفات.', category: 'pdf' },
+  video: { title: 'تحويل الفيديو', description: 'اختر صيغة الفيديو والجودة الملائمة لجهازك.', category: 'media' },
+  audio: { title: 'استخراج الصوت', description: 'استخرج الصوت من فيديو أو حوّل بين صيغ الصوت المختلفة.', category: 'media' },
+  ocr: { title: 'استخراج النصوص', description: 'تعرّف على النصوص العربية والإنجليزية في الصور وملفات PDF باستخدام OCR.', category: 'docs' },
+  resize: { title: 'تغيير حجم الصور', description: 'غيّر أبعاد الصورة بالبكسل أو بالنسبة المئوية.', category: 'images' },
+  rotate: { title: 'تدوير وقلب الصور', description: 'دوّر الصورة أو اعكس اتجاهها.', category: 'images' },
+  cutout: { title: 'إزالة الخلفية', description: 'اجعل الخلفية موحّدة اللون شفافة بداية من زوايا الصورة.', category: 'images' },
+  trace: { title: 'تحويل إلى SVG', description: 'تتبّع الأشكال والألوان لإنشاء مسارات متجهة قابلة للتكبير.', category: 'images' },
+  crop: { title: 'قص الصور', description: 'اختر الجزء المطلوب كنسبة من أبعاد الصورة.', category: 'images' },
+  pixel: { title: 'طمس جزء من الصورة', description: 'أخفِ التفاصيل الحساسة داخل منطقة تحددها.', category: 'images' },
+  split: { title: 'تقسيم PDF', description: 'احفظ كل صفحة كملف PDF مستقل داخل مجلد ZIP.', category: 'pdf' },
+  extract: { title: 'استخراج وترتيب الصفحات', description: 'أدخل الصفحات والنطاقات بالترتيب المطلوب.', category: 'pdf' },
+  watermark: { title: 'إضافة علامة مائية', description: 'أضف نصًا شفافًا إلى صفحات المستند.', category: 'pdf' },
+  number: { title: 'ترقيم الصفحات', description: 'أضف أرقامًا أسفل صفحات ملف PDF.', category: 'pdf' },
+  protect: { title: 'حماية PDF', description: 'شفّر الملف بكلمة مرور باستخدام AES-256.', category: 'pdf' },
+  long: { title: 'PDF إلى صورة طويلة', description: 'رتّب صفحات المستند في صورة واحدة رأسية.', category: 'pdf' },
+  pdfCompress: { title: 'ضغط PDF', description: 'أعد ضغط مكونات المستند دون تحويل النص إلى صورة.', category: 'pdf' },
+  trim: { title: 'قص الفيديو والصوت', description: 'حدّد بداية المقطع ومدته بالثواني.', category: 'media' },
+  frame: { title: 'استخراج إطار من فيديو', description: 'احفظ لقطة من الفيديو عند الثانية المحددة.', category: 'media' },
+  archive: { title: 'إنشاء أرشيف', description: 'اجمع عدة ملفات في أرشيف واحد.', category: 'extra' },
+  document: { title: 'تحويل المستندات', description: 'حوّل النصوص والجداول والمستندات والكتب الإلكترونية.', category: 'docs' },
+  font: { title: 'تحويل الخطوط', description: 'حوّل الخطوط للاستخدام على الويب وسطح المكتب.', category: 'extra' },
+  drawing: { title: 'الرسومات والنماذج', description: 'حوّل الرسومات الهندسية والنماذج ثلاثية الأبعاد.', category: 'extra' },
+  map: { title: 'تحويل الخرائط', description: 'حوّل المسارات والإحداثيات بين ملفات الخرائط.', category: 'extra' },
+}
+
+export const quickTools: Tool[] = ['image', 'compress', 'merge', 'video', 'audio', 'ocr']
+export const allTools = Object.keys(tools) as Tool[]
+export function toolDefaults(tool: Tool, strip: boolean): Options {
+  const options = { ...standard, strip }
+  if (tool === 'compress') options.quality = 65
+  if (tool === 'rotate') options.rotate = 90
+  if (tool === 'resize') options.percent = 75
+  if (tool === 'cutout') options.removeBg = true
+  if (tool === 'crop' || tool === 'pixel') options.region = tool
+  return options
+}
+
+export type InputFile = File & { token?: string }
+export type NativeFile = { name: string; token: string; size: number; lastModified: number }
+export type SourceFile = InputFile | NativeFile
+export type JobStatus = 'ready' | 'working' | 'done' | 'error'
+export type Job = {
+  id: string; file: SourceFile; target: string; status: JobStatus; progress: number
+  result?: RecordItem; error?: string; incompatible?: boolean
+}
+export type RecordItem = {
+  id: string; input: string; name: string; bytes: number; date: number; from: string; to: string
+  originalSize: number; blob?: Blob; path?: string; sample?: boolean
+}
+export type WatchFolder = {
+  id: string; name: string; target: string; active: boolean; handle?: FileSystemDirectoryHandle
+  known: Record<string, string>; issue?: string
+}
+export const uid = () => crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8, '0')).join('')
+export function sizeLabel(bytes: number) {
+  const level = Math.min(3, Math.floor(Math.log(Math.max(bytes, 1)) / Math.log(1024)))
+  return `${Number((bytes / 1024 ** level).toFixed(level ? 2 : 0))} ${['B', 'KB', 'MB', 'GB'][level]}`
+}
+export function message(error: unknown, fallback = 'تعذّر إتمام العملية. تحقّق من الملف وحاول مجددًا.') {
+  const text = error instanceof Error ? error.message : String(error)
+  if (/permission|denied|not allowed|cross.origin/i.test(text)) return 'تعذّر الوصول. اسمح بالوصول إلى المجلد أو استخدم تطبيق Windows.'
+  return /[\u0600-\u06ff]/.test(text) ? text : fallback
+}

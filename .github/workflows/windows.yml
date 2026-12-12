@@ -1,0 +1,92 @@
+name: Windows desktop
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build offline UI
+        run: |
+          npm ci
+          node scripts/prepare.mjs
+          npx tsc --noEmit
+          npm run build
+      - name: Verify offline converters in Chromium
+        run: |
+          npx playwright install chromium
+          node scripts/smoke.mjs
+      - name: Publish self-contained Windows x64
+        run: dotnet publish desktop/AlgConvert.csproj -c Release -r win-x64 --self-contained true -o artifacts/win-x64
+      - name: Compile Explorer extension
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /LD /MT /EHsc /utf-8 /O2 /std:c++17 desktop\shell\Command.cpp /link /OUT:artifacts\win-x64\AlgShell.dll ole32.lib shlwapi.lib uuid.lib
+      - name: Package signed Windows 11 identity when configured
+        if: github.event_name != 'pull_request'
+        env:
+          PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: |
+          if (!$env:PFX_BASE64) {
+            Write-Warning 'No signing certificate. Including classic menu and Send To only.'
+            exit 0
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP 'alg.pfx'
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+            $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $env:PFX_PASSWORD)
+            $sdk = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1).DirectoryName
+            New-Item -Type Directory artifacts/identity | Out-Null
+            Copy-Item public/art/alg.png artifacts/identity/Logo.png
+            [xml]$manifest = Get-Content desktop/shell/AppxManifest.xml -Raw -Encoding utf8
+            $manifest.Package.Identity.Publisher = $cert.Subject
+            $manifest.Save("$pwd\artifacts\identity\AppxManifest.xml")
+            [xml]$extension = Get-Content desktop/shell/Identity.manifest -Raw -Encoding utf8
+            $extension.assembly.msix.publisher = $cert.Subject
+            $extension.Save("$pwd\artifacts\Identity.manifest")
+            & "$sdk\mt.exe" -manifest artifacts/Identity.manifest '-outputresource:artifacts/win-x64/AlgShell.dll;#2'
+            if ($LASTEXITCODE) { throw 'Shell identity failed' }
+            & "$sdk\makeappx.exe" pack /o /nv /d artifacts/identity /p artifacts/win-x64/AlgShell.msix
+            if ($LASTEXITCODE) { throw 'MSIX packaging failed' }
+            foreach ($file in 'AlgShell.msix','AlgShell.dll','alg-convert.exe') {
+              & "$sdk\signtool.exe" sign /fd SHA256 /f $pfx /p $env:PFX_PASSWORD "artifacts/win-x64/$file"
+              if ($LASTEXITCODE) { throw 'Code signing failed' }
+            }
+          } finally { Remove-Item $pfx -Force -ErrorAction SilentlyContinue }
+      - name: Generate setup and portable package
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (!(Test-Path $nsis)) { choco install nsis -y --no-progress }
+          Copy-Item README.md artifacts/win-x64/README.md
+          node scripts/uninstall.mjs
+          & $nsis /V2 /INPUTCHARSET UTF8 desktop/setup.nsi
+          if ($LASTEXITCODE) { throw 'NSIS build failed' }
+          Compress-Archive -Path artifacts/win-x64/* -DestinationPath artifacts/Portable.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ALG-CONVERT-Windows-x64
+          path: |
+            artifacts/Setup.exe
+            artifacts/Portable.zip
+          if-no-files-found: error
+          compression-level: 0

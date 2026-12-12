@@ -1,0 +1,120 @@
+export const themes = {
+  ocean: { name: 'المحيط', accent: '#2361e8', colors: ['#2486f8', '#3e64ef', '#584ee6', '#385de7', '#226fec', '#107fd7', '#0496c9', '#0d8ceb'] },
+  aurora: { name: 'الشفق', accent: '#8d40de', colors: ['#8855f2', '#7242df', '#8c33cf', '#be30bb', '#e03287', '#d135a4', '#be49cd', '#9b52ed'] },
+  jade: { name: 'الزمرد', accent: '#058269', colors: ['#04a87a', '#099b67', '#008361', '#00786d', '#007f87', '#008ea0', '#00a09e', '#06a98d'] },
+  sunset: { name: 'الغروب', accent: '#d24438', colors: ['#f07321', '#ee5923', '#e54136', '#d92e50', '#cd3068', '#e63b56', '#ec4d37', '#ee6e20'] },
+  midnight: { name: 'الليل', accent: '#75e5ff', colors: ['#25395f', '#263059', '#29234d', '#201e43', '#16203a', '#102741', '#133452', '#1b3f5f'] },
+} as const
+export const shapes = { ring: 'حلقة', petals: 'بتلات', tiles: 'مربعات' }
+export const entrances = { grow: 'تمدد', spin: 'دوران', cascade: 'تتابع القطاعات', fade: 'تلاشٍ', none: 'بدون حركة' }
+export const effects = { orbit: 'مدار ضوئي', pulse: 'نبض', wave: 'موجة', none: 'بدون حركة' }
+export const easing = {
+  smooth: {name: 'سلس', curve: [0.2, 0.75, 0.25, 1]},
+  linear: {name: 'خطي', curve: [0, 0, 1, 1]},
+  spring: {name: 'مرن', curve: [0.3, 1.5, 0.5, 1]},
+}
+
+// Ranges are shared by the sliders and by migration of locally saved settings.
+export const ranges = {
+  size: [280, 440, 10], thickness: [19, 28, 1], gap: [0, 14, 1],
+  rounding: [0, 100, 1], bend: [-22, 22, 1], angle: [-180, 180, 1],
+  duration: [150, 1000, 50], speed: [0.5, 2, 0.25],
+} as const
+export type WheelMetric = keyof typeof ranges
+export type WheelStyle = Record<WheelMetric, number> & {
+  theme: keyof typeof themes; shape: keyof typeof shapes; entrance: keyof typeof entrances
+  effect: keyof typeof effects; easing: keyof typeof easing; hover: boolean
+}
+export const wheelDefaults: WheelStyle = {
+  theme: 'ocean', shape: 'ring', size: 360, thickness: 25, gap: 5, rounding: 32, bend: 0, angle: 0,
+  entrance: 'spin', effect: 'orbit', easing: 'smooth', duration: 400, speed: 1, hover: true,
+}
+export const themeKeys = Object.keys(themes) as WheelStyle['theme'][]
+export function wheelPreferences(saved?: Partial<WheelStyle>): WheelStyle {
+  const style = {...wheelDefaults}
+  if (!saved) return style
+  const pick = <T extends string>(key: T | undefined, values: Record<T,unknown>, fallback: T) =>
+    key && Object.prototype.hasOwnProperty.call(values,key) ? key : fallback
+  style.theme = pick(saved.theme, themes, style.theme)
+  style.shape = pick(saved.shape, shapes, style.shape)
+  style.entrance = pick(saved.entrance, entrances, style.entrance)
+  style.effect = pick(saved.effect, effects, style.effect)
+  style.easing = pick(saved.easing, easing, style.easing)
+  if (typeof saved.hover === 'boolean') style.hover = saved.hover
+  for (const key of Object.keys(ranges) as WheelMetric[]) {
+    const [min,max] = ranges[key]
+    const value = saved[key]
+    if (typeof value === 'number' && Number.isFinite(value)) style[key] = Math.max(min, Math.min(max,value))
+  }
+  return style
+}
+
+export function wheelPalette(style: WheelStyle, dark: boolean) {
+  const theme = themes[style.theme]
+  const night = style.theme === 'midnight'
+  return {
+    accent: night ? theme.accent : dark ? '#ffffff' : theme.accent,
+    surface: night ? '#0c162d' : dark ? '#172439' : '#ffffff',
+    ink: night || dark ? '#f4f8ff' : '#162544',
+    muted: night || dark ? '#afc3dc' : '#65748e',
+    label: night ? '#c9f3ff' : '#ffffff',
+    hoverInk: night ? '#102440' : theme.accent,
+    highlight: night ? '#77eaff' : '#ffffff',
+    glow: night ? '#478fea' : theme.accent,
+    colors: theme.colors,
+  }
+}
+
+const radians = Math.PI / 180
+const tidy = (n: number) => +n.toFixed(2)
+const point = (angle: number, radius: number) => [tidy(180 + Math.sin(angle) * radius), tidy(180 - Math.cos(angle) * radius)]
+
+// SVG and WPF both accept these path commands. Build the geometry only once,
+// including the true clickable contour of each rounded or swept sector.
+function outline(style: WheelStyle, angle: number, count: number, inner: number, outer: number, gap: number) {
+  const round = style.rounding / 100
+  const bend = style.bend * radians
+  const mid = (inner + outer) / 2
+  if (style.shape === 'tiles') {
+    const [x, y] = point(angle, mid)
+    const h = (outer - inner) / 2
+    const corner = h * round
+    const tile = (u: number, v: number) => [tidy(x + u*Math.cos(bend) - v*Math.sin(bend)), tidy(y + v*Math.cos(bend) + u*Math.sin(bend))]
+    const a = h - corner
+    return `M${tile(-a,-h)} L${tile(a,-h)} Q${tile(h,-h)} ${tile(h,-a)} L${tile(h,a)} Q${tile(h,h)} ${tile(a,h)} L${tile(-a,h)} Q${tile(-h,h)} ${tile(-h,a)} L${tile(-h,-a)} Q${tile(-h,-h)} ${tile(-a,-h)} Z`
+  }
+  const petal = style.shape === 'petals'
+  const half = Math.min(Math.PI/count, petal ? .62 : Math.PI)
+  const at = (t: number, side: number) => {
+    const radius = inner + (outer-inner)*t
+    return point(angle + (t-.5)*bend + side*(half-gap/(2*radius)), radius)
+  }
+  if (petal) {
+    const side = .09 + .35 * round
+    const end = .32 + .49 * round
+    return `M${at(1,0)} C${at(1,end)} ${at(.5+side,1)} ${at(.5,1)} C${at(.5-side,1)} ${at(0,end)} ${at(0,0)} C${at(0,-end)} ${at(.5-side,-1)} ${at(.5,-1)} C${at(.5+side,-1)} ${at(1,-end)} ${at(1,0)} Z`
+  }
+  const cut = round * (outer-inner) * .47
+  const a = 1 - Math.min(.95,cut/(outer*half-gap/2))
+  const b = 1 - Math.min(.95,cut/(inner*half-gap/2))
+  const s = cut/(outer-inner)
+  const c = s + (1-2*s)/3
+  return `M${at(1,-a)} A${outer},${outer} 0 0 1 ${at(1,a)} Q${at(1,1)} ${at(1-s,1)} C${at(1-c,1)} ${at(c,1)} ${at(s,1)} Q${at(0,1)} ${at(0,b)} A${inner},${inner} 0 0 0 ${at(0,-b)} Q${at(0,-1)} ${at(s,-1)} C${at(c,-1)} ${at(1-c,-1)} ${at(1-s,-1)} Q${at(1,-1)} ${at(1,-a)} Z`
+}
+
+export function wheelGeometry(style: WheelStyle, count: number) {
+  const tiles = style.shape === 'tiles'
+  const gap = style.gap * 360 / style.size
+  const middle = tiles ? 128 : 172 - style.thickness*1.8
+  const width = tiles ? Math.min(2*middle*Math.sin(Math.PI/count)/Math.SQRT2, 74) - gap*.64 - (28-style.thickness)*1.55 : style.thickness*3.6
+  const hub = tiles ? Math.min(82, middle - width*.71 - 4) : middle-width/2-6
+  const parts = Array.from({length:count}, (_, i) => {
+    const angle = i * 2*Math.PI/count + style.angle*radians
+    const [x,y] = point(angle,middle)
+    return {
+      d: outline(style, angle, count, tidy(middle-width/2), tidy(middle+width/2), gap), x,y,
+      dx: tidy(Math.sin(angle)*4), dy:tidy(-Math.cos(angle)*4), color: Math.floor(i*8/count),
+    }
+  })
+  return {hub:tidy(hub), parts, scale:tidy(tiles ? Math.min(1,width/62) : Math.min(1, width/80))}
+}

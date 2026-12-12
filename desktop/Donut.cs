@@ -1,0 +1,158 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Forms = System.Windows.Forms;
+
+namespace AlgConvert;
+
+internal record Choice(string Label, string? Target = null, string Tool = "convert", string? Preset = null);
+internal record Pin(string Id, string Title, string Target);
+
+// A non-activating WPF OLE drop target. It stays transparent until Windows offers actual drag data.
+internal sealed class Donut : Window, IDisposable
+{
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    static bool Down(int key) => (GetAsyncKeyState(key) & 0x8000) != 0;
+    const int Ctrl = 0x11, Alt = 0x12, Shift = 0x10, Tab = 9, Escape = 27;
+    readonly Viewbox view = new() {IsHitTestVisible=false};
+    readonly WheelMeter meter = new();
+    WheelDesign? design;
+    readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(75) };
+    readonly Action<string[],Choice?> open;
+    readonly Action<string,Choice?> link;
+    Dictionary<string,string[]> formats = new(), actions = new();
+    Pin[] pins = [];
+    Choice[] sectors = [];
+    string[] files = [];
+    string? url;
+    int shortcut = Ctrl, chosen = -1;
+    bool more, tabWasDown, blocked;
+    System.Drawing.Point? start;
+    string[] types = [];
+    static readonly Dictionary<string,string> ToolNames = new() {
+        ["compress"]="ضغط", ["cutout"]="تفريغ", ["rotate"]="تدوير", ["merge"]="دمج PDF", ["ocr"]="OCR", ["audio"]="صوت",
+        ["frame"]="لقطة", ["long"]="صورة", ["number"]="ترقيم", ["archive"]="ZIP"
+    };
+
+    public Donut(Action<string[],Choice?> select, Action<string,Choice?> fromLink)
+    {
+        open = select; link = fromLink;
+        Width = Height = 360; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize;
+        ShowInTaskbar = ShowActivated = false; Topmost = AllowsTransparency = AllowDrop = true;
+        Background = new SolidColorBrush(Color.FromArgb(1,0,0,0)); Content = view;
+        PreviewDragEnter += Enter; PreviewDragOver += Over; PreviewDrop += Accept;
+        timer.Tick += Tick;
+    }
+    public void Configure(JsonElement data)
+    {
+        var prefs = data.GetProperty("settings");
+        shortcut = prefs.Text("shortcut") switch {"Alt"=>Alt,"Shift"=>Shift,_=>Ctrl};
+        formats = data.GetProperty("formats").Deserialize<Dictionary<string,string[]>>()!;
+        actions = data.GetProperty("actions").Deserialize<Dictionary<string,string[]>>()!;
+        pins = data.GetProperty("presets").Deserialize<Pin[]>(Util.Json)!;
+        design = new WheelDesign(data);
+        Width = Height = Math.Clamp(design.Style.Size,280,440);
+        meter.Configure(design);
+        timer.IsEnabled = prefs.Flag("radial");
+        if (!timer.IsEnabled) Dismiss();
+        else if (IsVisible) LayoutWheel();
+    }
+    public void StartWork(string id) => meter.Begin(id);
+    public void FinishWork(string id) => meter.Finish(id);
+    public void SetProgress(string id,int value) => meter.Report(id,value);
+    public bool Supports(string path, string to) => formats.TryGetValue(Util.Ext(path),out var choices) && choices.Contains(to);
+    void Tick(object? sender, EventArgs args)
+    {
+        if (!Down(1)) {start = null; blocked = false; if (IsVisible) Dismiss(); return;}
+        if (Down(Escape)) {Dismiss(); blocked = true; return;}
+        if (blocked) return;
+        var current = Forms.Cursor.Position;
+        start ??= current;
+        if (!IsVisible && Down(shortcut) && Math.Abs(start.Value.X-current.X)+Math.Abs(start.Value.Y-current.Y) > 6)
+        {
+            var hwnd = new WindowInteropHelper(this).EnsureHandle();
+            var transform = HwndSource.FromHwnd(hwnd)!.CompositionTarget!.TransformFromDevice;
+            var center = transform.Transform(new Point(current.X,current.Y));
+            var area = Forms.Screen.FromPoint(current).WorkingArea;
+            var topLeft = transform.Transform(new Point(area.Left,area.Top));
+            var bottomRight = transform.Transform(new Point(area.Right,area.Bottom));
+            Width = Height = Math.Min(design!.Style.Size,Math.Min(bottomRight.X-topLeft.X,bottomRight.Y-topLeft.Y));
+            Left = Math.Clamp(center.X-Width/2,topLeft.X,Math.Max(topLeft.X,bottomRight.X-Width));
+            Top = Math.Clamp(center.Y-Height/2,topLeft.Y,Math.Max(topLeft.Y,bottomRight.Y-Height));
+            Show(); timer.Interval = TimeSpan.FromMilliseconds(25);
+        }
+        if (!IsVisible) return;
+        var tab = Down(Tab);
+        if (tab && !tabWasDown && types.Length != 0) { more = !more; LayoutWheel(); }
+        tabWasDown = tab;
+    }
+    void Dismiss()
+    {
+        Hide(); view.Child = null; sectors = []; files = []; types = []; url = null;
+        more = false; chosen = -1; tabWasDown = false; timer.Interval = TimeSpan.FromMilliseconds(75);
+    }
+    void Enter(object sender, DragEventArgs e)
+    {
+        try
+        {
+            files = e.Data.GetData(DataFormats.FileDrop) as string[] ?? [];
+            url = null;
+            if (files.Length > 0) types = files.Select(Util.Ext).Distinct().ToArray();
+            else
+            {
+                var text = e.Data.GetData(DataFormats.UnicodeText) as string;
+                if (e.Data.GetData("UniformResourceLocatorW") is MemoryStream s) text = Encoding.Unicode.GetString(s.ToArray()).TrimEnd('\0');
+                if (Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
+                {
+                    url = uri.AbsoluteUri; types = [Util.Ext(uri.LocalPath)];
+                }
+            }
+            LayoutWheel(); Over(sender,e);
+        }
+        catch (Exception) {e.Effects = DragDropEffects.None; e.Handled = true;}
+    }
+    void Over(object sender, DragEventArgs e)
+    {
+        bool allow = false;
+        chosen = -1;
+        if (view.Child is WheelFace face && (files.Length > 0 || url != null))
+        {
+            var pos = e.GetPosition(face);
+            chosen = face.Highlight(pos);
+            allow = chosen >= 0 || (pos-new Point(180,180)).Length <= face.HubRadius;
+        }
+        e.Effects = allow ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+    void Accept(object sender, DragEventArgs e)
+    {
+        Over(sender,e);
+        if (e.Effects == DragDropEffects.Copy)
+        {
+            var pick = chosen < 0 ? null : sectors[chosen];
+            if (files.Length != 0) open(files,pick);
+            else if (url != null) link(url,pick);
+        }
+        Dismiss(); blocked = true;
+    }
+    void LayoutWheel()
+    {
+        string[] Common(Dictionary<string,string[]> entries) => types.Length == 0 ? [] :
+            entries.GetValueOrDefault(types[0],[]).Where(t => types.All(ext => entries.GetValueOrDefault(ext,[]).Contains(t))).ToArray();
+        var compatible = Common(formats);
+        var pinned = pins.Where(p => compatible.Contains(p.Target)).Take(3).ToArray();
+        sectors = more || compatible.Length == 0
+            ? Common(actions).Take(8).Select(s => new Choice(ToolNames.GetValueOrDefault(s,s),Tool:s)).ToArray()
+            : compatible.Where(ext => types.Length != 1 || ext != types[0]).Take(8-pinned.Length).Select(s => new Choice(s.ToUpperInvariant(),s))
+                .Concat(pinned.Select(p => new Choice(p.Title,p.Target,Preset:p.Id))).ToArray();
+        if (sectors.Length == 1) sectors = [sectors[0],new Choice("المزيد")];
+        chosen = -1;
+        if (design == null || (url == null && files.Length == 0)) { view.Child=null; return; }
+        view.Child = new WheelFace(design,sectors,sectors.Length == 0 ? "فتح الملف" : more ? "أدوات سريعة" : "تحويل إلى");
+        view.UpdateLayout();
+    }
+    public void Dispose() {timer.Stop(); meter.Close(); Close();}
+}
