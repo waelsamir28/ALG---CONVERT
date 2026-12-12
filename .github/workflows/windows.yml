@@ -16,12 +16,12 @@ jobs:
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 8.0.x
       - name: Build offline UI
@@ -29,6 +29,7 @@ jobs:
           npm ci
           node scripts/prepare.mjs
           npx tsc --noEmit
+          if ($LASTEXITCODE) { throw 'Type checking failed' }
           npm run build
       - name: Verify offline converters in Chromium
         run: |
@@ -36,6 +37,18 @@ jobs:
           node scripts/smoke.mjs
       - name: Publish self-contained Windows x64
         run: dotnet publish desktop/AlgConvert.csproj -c Release -r win-x64 --self-contained true -o artifacts/win-x64
+      - name: Verify real Windows file conversions
+        run: |
+          try {
+            if (!(Test-Path "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe")) {
+              choco install webview2-runtime -y --no-progress
+              if ($LASTEXITCODE) { throw 'WebView2 Runtime installation failed' }
+            }
+            ./scripts/windows-smoke.ps1 -WithTray
+          } catch {
+            Write-Host "::error title=Windows file test::$($_.Exception.Message)"
+            throw
+          }
       - name: Compile Explorer extension
         shell: cmd
         run: |
