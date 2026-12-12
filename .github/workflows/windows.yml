@@ -82,11 +82,15 @@ jobs:
           & $nsis /V2 /INPUTCHARSET UTF8 desktop/setup.nsi
           if ($LASTEXITCODE) { throw 'NSIS build failed' }
           Compress-Archive -Path artifacts/win-x64/* -DestinationPath artifacts/Portable.zip
-      - uses: actions/upload-artifact@v4
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v7
         with:
-          name: ALG-CONVERT-Windows-x64
-          path: |
-            artifacts/Setup.exe
-            artifacts/Portable.zip
+          path: artifacts/Setup.exe
+          archive: false
           if-no-files-found: error
-          compression-level: 0
+      - name: Upload portable package
+        uses: actions/upload-artifact@v7
+        with:
+          path: artifacts/Portable.zip
+          archive: false
+          if-no-files-found: error
