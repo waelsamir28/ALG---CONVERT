@@ -1,7 +1,7 @@
 import { useId, useMemo, useState, type CSSProperties } from 'react'
 import { common, group, shortTools, targets, type Ranking } from '../lib/formats'
 import { desktop } from '../lib/native'
-import { tools, type Preset, type Tool } from '../lib/model'
+import { tools, wheelProfileDefaults, type Preset, type Tool, type WheelProfile } from '../lib/model'
 import { easing, themes, wheelDefaults, wheelGeometry, wheelPalette, type WheelStyle } from '../lib/wheel'
 import { emblem, wheelIcons } from '../lib/wheelIcons'
 
@@ -12,22 +12,32 @@ const toolLabels: Partial<Record<Tool,string>> = {
   upscale:'تكبير', word:'Word', transcribe:'نص صوتي', rename:'تسمية', data:'بيانات', subtitle:'ترجمة', model:'3D',
 }
 
-export function menuItems(types: string[], more: boolean, presets: Preset[], rank?: Ranking) {
+function profileFor(types: string[], profiles: WheelProfile[]) {
+  const kinds = [...new Set(types.filter(Boolean).map(group))]
+  return profiles.find(profile => profile.enabled && kinds.length && kinds.every(kind => profile.groups.includes(kind)))
+    || profiles.find(profile => profile.enabled) || wheelProfileDefaults[0]
+}
+function prioritized<T extends string>(items: T[], order: string[]) {
+  const rank = new Map(order.map((item,index) => [item,index]))
+  return [...items].sort((a,b) => (rank.get(a) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b) ?? Number.MAX_SAFE_INTEGER))
+}
+export function menuItems(types: string[], more: boolean, presets: Preset[], rank?: Ranking, profiles: WheelProfile[] = wheelProfileDefaults) {
   const known = types.length > 0 && types.every(Boolean)
+  const profile = profileFor(types,profiles)
   const compatible = known ? common(types.map(ext => targets(ext, 'convert', desktop))) : []
-  const formats = rank ? rank([...new Set(types)],compatible) : compatible
-  const pins = presets.filter(p => p.pinned && formats.includes(p.target)).slice(0,3)
+  const ranked = rank ? rank([...new Set(types)],compatible) : compatible
+  const formats = prioritized(ranked,profile.formatOrder)
+  const pins = presets.filter(p => p.pinned && formats.includes(p.target) && (!p.inputGroup || types.every(ext => group(ext) === p.inputGroup))).slice(0,3)
   const entries: Sector[] = []
   if (more || !formats.length) {
-    for (const tool of shortTools.filter(t => known && types.every(ext => targets(ext, t, desktop).length)).slice(0,8)) {
-      entries.push({action: {tool}, label: tools[tool].title, short: toolLabels[tool] || tool, icon:tool})
-    }
+    const actions = prioritized(shortTools.filter(t => known && types.every(ext => targets(ext, t, desktop).length)),profile.actions)
+    for (const tool of actions.slice(0,8)) entries.push({action: {tool}, label: tools[tool].title, short: toolLabels[tool] || tool, icon:tool})
   } else {
     for (const target of formats.filter(t => types.length > 1 || t !== types[0]).slice(0, 8 - pins.length)) {
       const label = target.toUpperCase()
       entries.push({action:{tool:'convert', target}, label, short:label, icon:wheelIcons[target] ? target : group(target)})
     }
-    for (const preset of pins) entries.push({action:{tool:'convert',target:preset.target,preset},label:preset.title,short:preset.title.slice(0,8),icon:'pin'})
+    for (const preset of pins) entries.push({action:{tool:preset.tool || 'convert',target:preset.target,preset},label:preset.title,short:preset.title.slice(0,8),icon:'pin'})
   }
   if (!entries.length) entries.push({label:'اختيار الصيغة', short:'المزيد', action:{tool:'convert'}, icon:'other'})
   if (entries.length === 1) entries.push({label:'الملفات', short:'الملفات', action:{tool:'convert'}, icon:'pdf'})

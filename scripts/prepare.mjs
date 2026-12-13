@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { basename } from 'node:path'
 
@@ -31,6 +31,7 @@ copy('fonteditor-core/woff2/woff2.wasm')
 copy('pdf-lib/dist/pdf-lib.esm.min.js', 'pdf-lib.js')
 copy('pdfjs-dist/build/pdf.min.mjs')
 copy('pdfjs-dist/build/pdf.worker.min.mjs')
+copy('marked/lib/marked.esm.js', 'marked.js')
 copy('pdfjs-dist/standard_fonts')
 copy('pdfjs-dist/cmaps')
 copy('@e965/xlsx/xlsx.mjs')
@@ -62,4 +63,24 @@ for (const name of [...Object.keys(dependencies), 'tesseract.js-core']) {
   }
 }
 writeFileSync(`${root}/licenses.txt`, notices.join('\n\n'))
+const assets = {}
+function measure(directory, prefix = '') {
+  for (const name of readdirSync(`${root}/${directory}`)) {
+    const relative = [prefix, name].filter(Boolean).join('/')
+    const path = `${root}/${directory}/${name}`
+    const info = statSync(path)
+    if (info.isDirectory()) measure(`${directory}/${name}`, relative)
+    else assets[relative] = info.size
+  }
+}
+measure('')
+const versions = {}
+for (const name of ['@imagemagick/magick-wasm','@ffmpeg/core','@mssio/qpdf-wasm','7z-wasm','libraw-wasm',
+  '@mlightcad/libredwg-web','pdf-lib','pdfjs-dist','marked','tesseract.js','tesseract.js-core','@tesseract.js-data/ara',
+  '@tesseract.js-data/eng','onnxruntime-web','@rmbg/model-u2netp','webgpu-video-upscaler','@e965/xlsx','libheif-js',
+  'fonteditor-core','imagetracerjs','@lingo-reader/mobi-parser','dxf','three']) {
+  try { versions[name] = JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf8')).version }
+  catch { /* Optional .NET engines are versioned in the desktop project. */ }
+}
+writeFileSync(`${root}/engine-manifest.json`, JSON.stringify({totalBytes: Object.values(assets).reduce((sum, size) => sum + size, 0), assets, versions}, null, 2))
 console.log('Prepared offline conversion engines in', root)

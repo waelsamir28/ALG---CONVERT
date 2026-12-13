@@ -1,21 +1,62 @@
 import { wheelDefaults, wheelPreferences, type WheelStyle } from './wheel'
 
-export type Page = 'home' | 'presets' | 'watch' | 'history' | 'settings'
+export type Page = 'home' | 'presets' | 'watch' | 'history' | 'settings' | 'shortcuts' | 'wheel' | 'fields' | 'theme' | 'engines' | 'about'
 export type Shortcut = 'Ctrl' | 'Alt' | 'Shift'
+export type KeyboardAction = 'openFiles' | 'openFolder' | 'allTools' | 'history' | 'theme' | 'radial'
+export type KeyboardBindings = Record<KeyboardAction, string>
+export type WheelProfile = { id: string; name: string; groups: string[]; formatOrder: string[]; actions: Tool[]; enabled: boolean }
 export type Settings = {
   dark: boolean; shortcut: Shortcut; radial: boolean; concurrency: number; strip: boolean
+  wheelProfiles: WheelProfile[]; keyBindings: KeyboardBindings
   keepDates: boolean; overwrite: boolean; folder: string; tray: boolean; saveHistory: boolean
   smartWheel: boolean; floating: boolean; sound: boolean; notifications: boolean
   adaptive: boolean; recover: boolean; autoUpdate: boolean
   wheel: WheelStyle
+}
+export const wheelProfileDefaults: WheelProfile[] = [
+  {id:'images',name:'الصور والتصميم',groups:['image'],formatOrder:['png','jpg','webp','avif','pdf','svg','ico'],actions:['upscale','cutout','rotate','compress','ocr'],enabled:true},
+  {id:'media',name:'الصوت والفيديو',groups:['video','audio','subtitle'],formatOrder:['mp4','mp3','webm','wav','mkv','ogg','aac','vtt'],actions:['audio','frame','transcribe','subtitle','compress'],enabled:true},
+  {id:'documents',name:'المستندات والبيانات',groups:['pdf','document','spreadsheet','data','email'],formatOrder:['pdf','docx','txt','html','csv','json','epub','xlsx'],actions:['word','data','subtitle','ocr','merge','number','archive'],enabled:true},
+  {id:'creative',name:'الهندسة والملفات الأخرى',groups:['archive','font','drawing','model','map'],formatOrder:['zip','7z','tar','dxf','svg','stl','glb','gpx','geojson'],actions:['model','map','archive','rename','compress'],enabled:true},
+]
+export const keyBindingDefaults: KeyboardBindings = {
+  openFiles:'Ctrl+O', openFolder:'Ctrl+Shift+O', allTools:'Alt+Shift+K', history:'Alt+Shift+H', theme:'Alt+Shift+L', radial:'Alt+Shift+Space',
+}
+function restoreProfiles(saved: unknown): WheelProfile[] {
+  if (!Array.isArray(saved)) return wheelProfileDefaults.map(profile => ({...profile,groups:[...profile.groups],formatOrder:[...profile.formatOrder],actions:[...profile.actions]}))
+  const result = saved.flatMap((item): WheelProfile[] => {
+    if (!item || typeof item !== 'object') return []
+    const row = item as Partial<WheelProfile>
+    if (typeof row.id !== 'string' || typeof row.name !== 'string') return []
+    return [{id:row.id.slice(0,80),name:row.name.slice(0,40),groups:Array.isArray(row.groups)?[...new Set(row.groups.filter((x):x is string=>typeof x==='string'))]:[],
+      formatOrder:Array.isArray(row.formatOrder)?[...new Set(row.formatOrder.filter((x):x is string=>typeof x==='string'))].slice(0,100):[],
+      actions:Array.isArray(row.actions)?[...new Set(row.actions.filter((x):x is Tool=>typeof x==='string'&&Object.prototype.hasOwnProperty.call(tools,x)))].slice(0,64):[],enabled:row.enabled!==false}]
+  })
+  return result.length ? result.slice(0,12) : restoreProfiles(undefined)
+}
+function restoreBindings(saved: unknown): KeyboardBindings {
+  const source = saved && typeof saved === 'object' ? saved as Partial<KeyboardBindings> : {}
+  const result = {...keyBindingDefaults}
+  const used = new Set<string>()
+  for (const action of Object.keys(keyBindingDefaults) as KeyboardAction[]) {
+    const value = source[action]
+    const valid = typeof value === 'string' && /^(?:(?:Ctrl|Alt|Shift|Meta)\+){1,4}(?:[A-Z0-9]|Escape|Backspace|Tab|Enter|Up|Down|Left|Right|F(?:[1-9]|1[0-2])|Space)$/.test(value)
+    let candidate = valid && !used.has(value) ? value : keyBindingDefaults[action]
+    if (used.has(candidate)) candidate = Object.values(keyBindingDefaults).find(binding => !used.has(binding)) || keyBindingDefaults[action]
+    result[action] = candidate
+    used.add(candidate)
+  }
+  return result
 }
 export const defaults: Settings = {
   dark: false, shortcut: 'Ctrl', radial: true, concurrency: 3, strip: true,
   keepDates: true, overwrite: false, folder: '', tray: true, saveHistory: true,
   smartWheel: true, floating: false, sound: false, notifications: true,
   adaptive: true, recover: true, autoUpdate: false, wheel: wheelDefaults,
+  wheelProfiles:wheelProfileDefaults,keyBindings:keyBindingDefaults,
 }
-export const restoreSettings = (saved: Partial<Settings>): Settings => ({...defaults, ...saved, wheel:wheelPreferences(saved?.wheel)})
+export const restoreSettings = (saved: Partial<Settings>): Settings => ({...defaults, ...saved, wheel:wheelPreferences(saved?.wheel),
+  wheelProfiles:restoreProfiles(saved?.wheelProfiles),keyBindings:restoreBindings(saved?.keyBindings)})
 
 export interface Options {
   quality: number; width: number; height: number; percent: number; dpi: number; strip: boolean
@@ -37,12 +78,13 @@ export const standard: Options = {
 
 export type Preset = {
   id: string; title: string; target: string; pinned: boolean; options: Partial<Options>
+  category?: string; description?: string; tool?: Tool; inputGroup?: string
 }
 export const initialPresets: Preset[] = [
-  { id: 'photo', title: 'صور للمشاركة', target: 'jpg', pinned: false, options: { quality: 80, width: 1200, strip: true } },
-  { id: 'web', title: 'صور الويب', target: 'webp', pinned: false, options: { quality: 85, strip: true } },
-  { id: 'doc', title: 'مستند للطباعة', target: 'pdf', pinned: false, options: { quality: 95 } },
-  { id: 'music', title: 'صوت عالي الجودة', target: 'mp3', pinned: false, options: { quality: 100 } },
+  { id: 'photo', title: 'صور للمشاركة', target: 'jpg', pinned: false, category:'images', inputGroup:'image', tool:'convert', options: { quality: 80, width: 1200, strip: true } },
+  { id: 'web', title: 'صور الويب', target: 'webp', pinned: false, category:'images', inputGroup:'image', tool:'convert', options: { quality: 85, strip: true } },
+  { id: 'doc', title: 'مستند للطباعة', target: 'pdf', pinned: false, category:'documents', inputGroup:'document', tool:'convert', options: { quality: 95 } },
+  { id: 'music', title: 'صوت عالي الجودة', target: 'mp3', pinned: false, category:'media', inputGroup:'audio', tool:'convert', options: { quality: 100 } },
 ]
 
 export const categories = {

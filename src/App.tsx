@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Download, Info, Undo2, X } from 'lucide-react'
-import { Dashboard, Footer, FormatsModal, Help, ToolsModal, Topbar } from './ui/Dashboard'
+import { Dashboard, Footer, FormatsModal, Help, Sidebar, ToolsModal, Topbar } from './ui/Dashboard'
 import { HistoryList } from './ui/History'
 import { Preferences, Presets } from './ui/Preferences'
 import { Queue, type Session } from './ui/Queue'
@@ -11,9 +11,17 @@ import { WheelEditor } from './ui/WheelEditor'
 import { WheelFace } from './ui/WheelFace'
 import { useWatch, WatchPage } from './ui/Watch'
 import { IconButton, Modal } from './ui/Common'
+import { Engines } from './ui/Engines'
+import { FormatFields } from './ui/FormatFields'
+import { WheelProfiles } from './ui/WheelProfiles'
+import { Shortcuts } from './ui/Shortcuts'
+import { ThemePage } from './ui/ThemePage'
+import { About } from './ui/About'
+import { defaultFormatCategories, restoreFormatCategories } from './lib/format-categories'
 import { defaults, initialPresets, message, restoreSettings, toolDefaults, uid, type SourceFile, type Page, type RecordItem, type Tool } from './lib/model'
 import { clearRecovery, db, download, getRecovery, useStored } from './lib/storage'
 import { extension, formatRanking, newJob } from './lib/formats'
+import { bindingFromEvent, editingTarget } from './lib/keyboard'
 import { droppedFiles, inspectDrag, modifier } from './lib/drop'
 import { desktop, listen, registerDrops, rpc, send, syncSettings, type NativeEvent, type NativeFile } from './lib/native'
 import { runBatch } from './lib/batch'
@@ -24,6 +32,9 @@ export default function App() {
   const [page, setPage] = useState<Page>('home')
   const [settings, setSettings] = useStored('preferences', defaults, restoreSettings)
   const [presets, setPresets] = useStored('presets', initialPresets)
+  const [formatCategories, setFormatCategories] = useStored('formatCategories',defaultFormatCategories,restoreFormatCategories)
+  const [sidebarCollapsed,setSidebarCollapsed] = useStored('sidebarCollapsed',false)
+  const [mobileNavOpen,setMobileNavOpen] = useState(false)
   const [history, setHistory] = useState<RecordItem[]>([])
   const rank = useMemo(() => formatRanking(settings.smartWheel ? history : []), [settings.smartWheel, history])
   const [modal, setModal] = useState<'tools' | 'formats' | 'support' | 'help' | 'url' | 'wheel'>()
@@ -49,7 +60,7 @@ export default function App() {
   }, [])
   const close = () => { setModal(undefined); setWheel(undefined); actionRef.current = undefined }
   function go(key: Page) {
-    close(); setPage(key); window.scrollTo({top:0})
+    close(); setPage(key); setMobileNavOpen(false); window.scrollTo({top:0})
   }
   const finished = useCallback((items: RecordItem[]) => {
     if (!items.length) return
@@ -284,6 +295,17 @@ export default function App() {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'F11') {e.preventDefault(); void toggleFull()}
       if (e.key === 'Escape') {setDrag(false); if (desktop && fullscreen && !modal && !wheel && !session) void toggleFull()}
+      if (e.repeat || modal || wheel || session || editingTarget(e.target)) return
+      const binding = bindingFromEvent(e)
+      const action = (Object.entries(settings.keyBindings).find(([,value])=>value===binding)?.[0])
+      if (!action) return
+      e.preventDefault()
+      if (action==='openFiles') void choose()
+      else if (action==='openFolder') void choose(true)
+      else if (action==='allTools') setModal('tools')
+      else if (action==='history') go('history')
+      else if (action==='theme') setSettings(prev=>({...prev,dark:!prev.dark}))
+      else if (action==='radial') radial()
     }
     window.addEventListener('dragover',over); window.addEventListener('dragleave',leave); window.addEventListener('drop',drop)
     window.addEventListener('paste', paste); window.addEventListener('keydown',key)
@@ -295,22 +317,34 @@ export default function App() {
   const historyProps = {items:history, more: () => go('history'), remove: removeHistory, start: () => choose(), undo: undoRecord}
   const working = Object.values(activity)
   return <>
-    <Topbar page={page} go={go} settings={settings} toggleDark={() => setSettings({...settings,dark: !settings.dark})} fullscreen={fullscreen} toggleFull={toggleFull} help={() => setModal('help')}/>
-    <motion.main className={'page ' + page} key={page} initial={{opacity:.35,y:5}} animate={{opacity:1,y:0}} transition={{duration:.2}}>
-      {page === 'home' && <>
-        <Dashboard choose={folder => {actionRef.current = undefined; void choose(folder)}} showLink={() => { setUrl(''); setModal('url') }} selectTool={openTool} showAll={() => setModal('tools')}
-          settings={settings} radial={radial} customize={customize} formats={() => setModal('formats')} drag={drag && !session}/>
-        <HistoryList {...historyProps}/>
-      </>}
-      {page === 'history' && <HistoryList full {...historyProps}/>}
-      {page === 'presets' && <Presets items={presets} change={setPresets} apply={preset => setSession({tool:'convert',files:[],preset})} notify={notify}/>}
-      {page === 'settings' && <Preferences value={settings} change={setSettings} notify={notify} customize={customize} help={() => setModal('help')}/>}
-      {page === 'watch' && <WatchPage notify={notify} watch={watch}/>}
-    </motion.main>
-    <Footer support={() => setModal('support')} busy={!!busy} history={() => go('history')}/>
+    <div className={'app-shell'+(sidebarCollapsed?' sidebar-collapsed':'')}>
+      <Sidebar page={page} go={go} open={mobileNavOpen} closeMobile={()=>setMobileNavOpen(false)} collapsed={sidebarCollapsed} toggleCollapsed={()=>setSidebarCollapsed(value=>!value)}/>
+      <div className="app-content">
+        <Topbar page={page} go={go} settings={settings} toggleDark={() => setSettings(prev=>({...prev,dark:!prev.dark}))} fullscreen={fullscreen} toggleFull={toggleFull}
+          help={() => setModal('help')} mobileNavOpen={mobileNavOpen} toggleNav={()=>setMobileNavOpen(value=>!value)}/>
+        <motion.main className={'page ' + page} key={page} initial={{opacity:.35,y:5}} animate={{opacity:1,y:0}} transition={{duration:.2}}>
+          {page === 'home' && <>
+            <Dashboard choose={folder => {actionRef.current = undefined; void choose(folder)}} showLink={() => { setUrl(''); setModal('url') }} selectTool={openTool} showAll={() => setModal('tools')}
+              settings={settings} radial={radial} customize={customize} formats={() => setModal('formats')} drag={drag && !session}/>
+            <HistoryList {...historyProps}/>
+          </>}
+          {page === 'history' && <HistoryList full {...historyProps}/>}
+          {page === 'presets' && <Presets items={presets} change={setPresets} apply={preset => setSession({tool:preset.tool||'convert',files:[],preset})} notify={notify}/>}
+          {page === 'settings' && <Preferences value={settings} change={setSettings} notify={notify} customize={customize} help={() => setModal('help')}/>}
+          {page === 'watch' && <WatchPage notify={notify} watch={watch}/>}
+          {page === 'shortcuts' && <Shortcuts settings={settings} change={setSettings} notify={notify}/>}
+          {page === 'wheel' && <WheelProfiles settings={settings} change={setSettings} notify={notify}/>}
+          {page === 'fields' && <FormatFields items={formatCategories} change={setFormatCategories} notify={notify}/>}
+          {page === 'theme' && <ThemePage settings={settings} change={setSettings} customize={customize}/>}
+          {page === 'engines' && <Engines notify={notify}/>}
+          {page === 'about' && <About/>}
+        </motion.main>
+        <Footer support={() => setModal('support')} busy={!!busy} history={() => go('history')}/>
+      </div>
+    </div>
     {session && <Queue session={session} choose={() => choose()} settings={settings} presets={presets} close={closeSession} finished={finished} notify={notify} drag={drag}/>}
     {modal === 'tools' && <ToolsModal close={close} onSelect={openTool}/>}
-    {modal === 'formats' && <FormatsModal close={close}/>}
+    {modal === 'formats' && <FormatsModal close={close} categories={formatCategories}/>}
     {(modal === 'help' || modal === 'support') && <Help support={modal === 'support'} radial={radial} close={close} shortcut={settings.shortcut}/>}
     {updateTag && !modal && !wheel && !session && <Modal title="يتوفر تحديث جديد" icon={<Download size={20}/>} onClose={() => setUpdateTag('')} footer={<>
       <button className="primary" onClick={openUpdatePage}><Download size={17}/>فتح صفحة الإصدار</button>

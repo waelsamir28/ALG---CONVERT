@@ -120,7 +120,7 @@ export function WheelEditor({rank, settings, presets, close, save}: {
         </div>
         <div className="preview-stage">
           <div className="preview-dial">
-            <WheelFace key={sequence} preview appearance={draft} dark={settings.dark} more={more} source="PNG" items={menuItems(['png'],more,presets,rank)}
+            <WheelFace key={sequence} preview appearance={draft} dark={settings.dark} more={more} source="PNG" items={menuItems(['png'],more,presets,rank,settings.wheelProfiles)}
               toggle={() => {setMore(!more);replay()}} onChoose={(_, label) => demo(label)}
               progress={simulation ? percent : undefined} operation={simulation?.label.slice(0,13)}/>
           </div>

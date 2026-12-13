@@ -17,7 +17,7 @@ export function Radial({wheel, rank, presets, settings, close, toggle, choose, c
 }) {
   const anchor = useRef<HTMLDivElement>(null)
   const known = wheel.types.length && wheel.types.every(Boolean)
-  const items = menuItems(wheel.types, !!wheel.more, presets, rank)
+  const items = menuItems(wheel.types, !!wheel.more, presets, rank, settings.wheelProfiles)
   const source = wheel.files?.length ? `الملفات: ${wheel.files.length}` : wheel.drag ? wheel.types[0]?.toUpperCase() : 'تجربة الصور'
   useEffect(() => {
     const before = document.activeElement as HTMLElement

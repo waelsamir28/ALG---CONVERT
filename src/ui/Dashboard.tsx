@@ -1,47 +1,64 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowUpLeft, Check, ChevronDown, CircleHelp, Clock3, FolderOpen, FolderSync, Headset, History, House, Layers, Link, Maximize, Menu, Minimize, Moon, Plus, Search, Settings2, Settings as SettingsIcon, ShieldCheck, Sun, UploadCloud, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpLeft, Check, ChevronDown, CircleHelp, Clock3, Cpu, FolderOpen, FolderSync, Headset, History, House, Info, Keyboard, Layers, Link, Maximize, Menu, Minimize, Moon, Palette, PanelRightClose, PanelRightOpen, Plus, Search, Settings2, Settings as SettingsIcon, ShieldCheck, SlidersHorizontal, Sun, UploadCloud, X } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { allTools, categories, quickTools, tools, type Page, type Tool, type Settings } from '../lib/model'
-import { groupTitles, groups } from '../lib/formats'
+import type { FormatCategory } from '../lib/format-categories'
 import { FolderArt, Logo, RingIcon, ToolIcon } from './Icons'
 import { ThemeMark } from './WheelFace'
 import { IconButton, Empty, Modal } from './Common'
 import { APP_VERSION } from '../lib/update'
 
-export const pages = {
-  home: ['الرئيسية', House], presets: ['القوالب الجاهزة', Layers], watch: ['المجلدات المراقبة', FolderSync],
-  history: ['سجل التحويلات', History], settings: ['الإعدادات', SettingsIcon],
-} as const
+export const pageTitles:Record<Page,string>={
+  home:'الرئيسية',presets:'الإعدادات المسبقة',watch:'المجلدات المراقبة',history:'سجل التحويلات',settings:'الإعدادات',
+  shortcuts:'الاختصارات',wheel:'مجموعات الدائرة',fields:'فئات الصيغ',theme:'المظهر',engines:'محركات التحويل',about:'حول التطبيق',
+}
+const navigation=[
+  {title:'مساحة العمل',items:[['home',House],['presets',Layers],['watch',FolderSync],['history',History]]},
+  {title:'التخصيص',items:[['shortcuts',Keyboard],['wheel',RingIcon],['fields',SlidersHorizontal],['theme',Palette]]},
+  {title:'التطبيق',items:[['engines',Cpu],['settings',SettingsIcon],['about',Info]]},
+] as const
 
-export function Topbar({page, go, settings, toggleDark, fullscreen, toggleFull, help}: {
-  page: Page; go: (page: Page) => void; settings: Settings; toggleDark: () => void; fullscreen: boolean; toggleFull: () => void; help: () => void
-}) {
-  const [open, setOpen] = useState(false)
-  const nav = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    function outside(e: Event) { if (!nav.current?.contains(e.target as Node)) setOpen(false) }
-    document.addEventListener('pointerdown', outside)
-    return () => document.removeEventListener('pointerdown', outside)
-  }, [])
-  return <header className="topbar"><div className="topbar-inner" ref={nav}>
-    <IconButton className="mobile-menu" label="قائمة التنقل" onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}</IconButton>
-    <button aria-label="ALG-CONVERT الرئيسية" onClick={() => { go('home'); setOpen(false) }}><Logo/></button>
-    <nav aria-label="التنقل الرئيسي" className={open ? 'nav-open' : ''}>
-      {(Object.keys(pages) as Page[]).map(key => {
-        const [label, Icon] = pages[key]
-        return <button key={key} aria-current={page === key ? 'page' : undefined} onClick={() => { go(key); setOpen(false) }}>
-          <Icon size={20} strokeWidth={page === key ? 2.25 : 1.85}/><span>{label}</span>
-          {key === page && <motion.i layoutId="active-nav" transition={{type: 'spring', stiffness: 390, damping: 34}}/>}
+export function Sidebar({page,go,open,closeMobile,collapsed,toggleCollapsed}:{
+  page:Page;go:(page:Page)=>void;open:boolean;closeMobile:()=>void;collapsed:boolean;toggleCollapsed:()=>void
+}){
+  const navigate=(key:Page)=>{go(key);closeMobile()}
+  return <>
+    {open&&<button className="sidebar-scrim" aria-label="إغلاق قائمة التنقل" onClick={closeMobile}/>}
+    <aside className={'app-sidebar'+(collapsed?' is-collapsed':'')+(open?' sidebar-open':'')}>
+      <div className="sidebar-brand"><button aria-label="ALG-CONVERT الرئيسية" onClick={()=>navigate('home')}><Logo/></button></div>
+      <nav className="sidebar-nav" aria-label="التنقل الرئيسي">
+        {navigation.map(section=><div className="sidebar-group" key={section.title}>
+          <h2>{section.title}</h2>
+          {section.items.map(([key,Icon])=><button key={key} title={pageTitles[key]} aria-label={pageTitles[key]} aria-current={page===key?'page':undefined} onClick={()=>navigate(key)}>
+            <Icon size={19}/><span>{pageTitles[key]}</span><i/>
+          </button>)}
+        </div>)}
+      </nav>
+      <div className="sidebar-bottom">
+        <button className="sidebar-collapse" aria-label={collapsed?'توسيع الشريط الجانبي':'طي الشريط الجانبي'} title={collapsed?'توسيع الشريط الجانبي':'طي الشريط الجانبي'} onClick={toggleCollapsed}>
+          {collapsed?<PanelRightOpen size={19}/>:<PanelRightClose size={19}/>}<span>طي الشريط الجانبي</span>
         </button>
-      })}
-    </nav>
+        <div className="sidebar-social">
+          <button onClick={()=>window.open('https://github.com/waelsamir28/ALG---CONVERT','_blank','noopener,noreferrer')}>GitHub</button>
+          <button onClick={()=>window.open('https://github.com/sponsors','_blank','noopener,noreferrer')}>دعم المشروع</button>
+        </div>
+        <span className="sidebar-version latin" dir="ltr">ALG-CONVERT · v{APP_VERSION}</span>
+      </div>
+    </aside>
+  </>
+}
+
+export function Topbar({page,go,settings,toggleDark,fullscreen,toggleFull,help,mobileNavOpen,toggleNav}:{
+  page:Page;go:(page:Page)=>void;settings:Settings;toggleDark:()=>void;fullscreen:boolean;toggleFull:()=>void;help:()=>void;mobileNavOpen:boolean;toggleNav:()=>void
+}){
+  return <header className="topbar"><div className="topbar-inner">
+    <IconButton className="mobile-menu" label={mobileNavOpen?'إغلاق قائمة التنقل':'فتح قائمة التنقل'} onClick={toggleNav}>{mobileNavOpen?<X size={21}/>:<Menu size={21}/>}</IconButton>
+    <button className="topbar-brand" aria-label="ALG-CONVERT الرئيسية" onClick={()=>go('home')}><Logo/></button>
+    <h1 className="topbar-title">{pageTitles[page]}</h1>
     <div className="window-actions">
-      <IconButton label={settings.dark ? 'الوضع النهاري' : 'الوضع الليلي'} onClick={toggleDark}>
-        {settings.dark ? <Sun size={21}/> : <Moon size={21}/>}</IconButton>
-      <IconButton label={fullscreen ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'} onClick={toggleFull}>
-        {fullscreen ? <Minimize size={20}/> : <Maximize size={20}/>}</IconButton>
-      <i className="divider"/>
-      <IconButton label="المساعدة" onClick={help}><CircleHelp size={22}/></IconButton>
+      <IconButton label={settings.dark?'الوضع النهاري':'الوضع الليلي'} onClick={toggleDark}>{settings.dark?<Sun size={21}/>:<Moon size={21}/>}</IconButton>
+      <IconButton label={fullscreen?'الخروج من ملء الشاشة':'ملء الشاشة'} onClick={toggleFull}>{fullscreen?<Minimize size={20}/>:<Maximize size={20}/>}</IconButton>
+      <i className="divider"/><IconButton label="المساعدة" onClick={help}><CircleHelp size={22}/></IconButton>
     </div>
   </div></header>
 }
@@ -129,13 +146,13 @@ export function ToolsModal({close, onSelect}: {close: () => void; onSelect: (too
   </Modal>
 }
 
-export function FormatsModal({close}: {close: () => void}) {
+export function FormatsModal({close,categories}: {close: () => void;categories:FormatCategory[]}) {
   const [query, setQuery] = useState('')
-  const matches = Object.entries(groups).map(([key, list]) => ({key, list: Array.from(new Set(list)).filter(item => item.includes(query.toLowerCase().trim().replace('.', '')))}))
+  const matches = categories.filter(category=>category.visible).map(category=>({key:category.id,title:category.title,list:Array.from(new Set(category.formats)).filter(item=>item.includes(query.toLowerCase().trim().replace(/^\./,'')))}))
   return <Modal title="صيغ الإدخال" onClose={close}>
     <p className="note">تختلف صيغ الإخراج حسب الملف. تحتاج بعض الصيغ إلى محرك إضافي في تطبيق Windows.</p>
     <label className="search-box"><Search size={18}/><input type="search" value={query} placeholder="ابحث عن صيغة مثل PDF" onChange={e => setQuery(e.target.value)}/></label>
-    {matches.map(({key, list}) => list.length > 0 && <section className="tool-section" key={key}><h3>{groupTitles[key]}</h3><p dir="ltr" className="formats-list latin">{list.join('  /  ').toUpperCase()}</p></section>)}
+    {matches.map(({key,title,list}) => list.length > 0 && <section className="tool-section" key={key}><h3>{title}</h3><p dir="ltr" className="formats-list latin">{list.join('  /  ').toUpperCase()}</p></section>)}
     {!matches.some(m => m.list.length) && <Empty icon={<Search/>} title="لم يتم العثور على الصيغة"/>}
   </Modal>
 }

@@ -1,89 +1,19 @@
-import { useEffect, useState } from 'react'
-import { ArrowLeft, Check, ChevronLeft, Download, FileCog, FolderOpen, Layers, Loader2, Moon, Pencil, Pin, PinOff, Plus, RotateCcw, Sun, Trash2 } from 'lucide-react'
-import { defaults, message, standard, uid, type Preset, type Settings } from '../lib/model'
-import { audioTargets, imageTargets, outputChoices, videoTargets } from '../lib/formats'
+import { useState } from 'react'
+import { Check, ChevronLeft, FolderOpen, Moon, RotateCcw, Sun } from 'lucide-react'
+import { defaults, message, type Settings } from '../lib/model'
 import { desktop, rpc, send } from '../lib/native'
 import { APP_VERSION, latestRelease } from '../lib/update'
 import { db } from '../lib/storage'
-import { Checkbox, Empty, IconButton, Modal, Select, Switch } from './Common'
-import { FileGlyph, RingIcon } from './Icons'
-import { OptionsForm } from './Options'
+import { IconButton, Modal, Select, Switch } from './Common'
+import { RingIcon } from './Icons'
 import { ThemeMark } from './WheelFace'
 import { themes, shapes } from '../lib/wheel'
 
 type Notify = (text: string) => void
-export function Presets({items, change, apply, notify}: {items: Preset[]; change: (items: Preset[]) => void; apply: (p: Preset) => void; notify: Notify}) {
-  const [draft, setDraft] = useState<Preset>()
-  const [remove, setRemove] = useState<Preset>()
-  const create = () => setDraft({title:'', target:'jpg', pinned:false, options: {quality: 80}, id:''})
-  function save(p: Preset) {
-    p = {...p, title: p.title.trim()}
-    if (!p.title) return notify('أدخل اسم القالب.')
-    if (items.some(row => row.id !== p.id && row.title === p.title)) return notify('اختر اسمًا مختلفًا لهذا القالب.')
-    if (p.pinned && items.filter(i => i.id !== p.id && i.pinned).length >= 3) return notify('يمكن تثبيت ثلاثة قوالب. ألغِ تثبيت أحدها أولًا.')
-    change(p.id ? items.map(row => row.id === p.id ? p : row) : [{...p, id: uid()}, ...items])
-    setDraft(undefined)
-  }
-  return <section>
-    <div className="section-heading"><h1>القوالب الجاهزة</h1><button className="primary" onClick={create}><Plus size={19}/>قالب جديد</button></div>
-    <p className="muted section-note">احفظ إعدادات التحويل المتكررة وثبّت قوالبك المفضلة في القائمة الدائرية.</p>
-    <div className="preset-grid">
-      {items.map(p => <article className="surface preset-card" key={p.id}>
-        <div className="flex items-center gap-3"><FileGlyph ext={p.target} size={44}/><div className="min-w-0"><h3 className="truncate">{p.title}</h3>
-          <div className="preset-desc"><bdi className="latin">{p.target.toUpperCase()}</bdi>
-            {p.options.quality && [...imageTargets, ...videoTargets, ...audioTargets].includes(p.target) && <span>جودة {p.options.quality}%</span>}
-            {!!p.options.width && <bdi dir="ltr">{p.options.width}px</bdi>}
-          </div></div>
-          <IconButton className="ms-auto" label={p.pinned ? 'إلغاء التثبيت' : 'تثبيت في القائمة الدائرية'} active={p.pinned} onClick={() => save({...p, pinned: !p.pinned})}>
-            {p.pinned ? <PinOff size={18}/> : <Pin size={18}/>}</IconButton>
-        </div>
-        <div className="preset-bottom"><button className="text-link" onClick={() => apply(p)}>استخدام القالب<ArrowLeft size={16}/></button>
-          <IconButton className="ms-auto" label="تعديل القالب" onClick={() => setDraft(p)}><Pencil size={16}/></IconButton>
-          <IconButton className="danger" label="حذف القالب" onClick={() => setRemove(p)}><Trash2 size={16}/></IconButton></div>
-      </article>)}
-    </div>
-    {!items.length && <Empty icon={<Layers/>} title="لم تُنشئ أي قالب بعد"><button className="text-link" onClick={create}>إنشاء قالب</button></Empty>}
-    {draft && <Modal title={draft.id ? 'تعديل القالب' : 'قالب جديد'} icon={<FileCog size={22}/>} onClose={() => setDraft(undefined)} footer={<>
-      <button className="primary" onClick={() => save(draft)}><Check size={18}/>حفظ القالب</button>
-      <button className="secondary" onClick={() => setDraft(undefined)}>إلغاء</button></>}>
-      <div className="options-grid">
-        <label className="field">اسم القالب<input value={draft.title} maxLength={48} placeholder="مثال: صور الويب" onChange={e => setDraft({...draft, title: e.target.value})}/></label>
-        <label className="field">تحويل إلى<Select label="تحويل إلى" options={outputChoices} value={draft.target} onChange={target => setDraft({...draft, target, options: {}})}/></label>
-      </div>
-      <OptionsForm preset value={{...standard, ...draft.options}} change={options => setDraft({...draft,options})} tool="convert" types={[]} target={draft.target}/>
-      <div className="mt-5"><Checkbox checked={draft.pinned} onChange={pinned => setDraft({...draft,pinned})}>تثبيت في القائمة الدائرية</Checkbox></div>
-    </Modal>}
-    {remove && <Modal title="حذف القالب؟" small onClose={() => setRemove(undefined)} footer={<>
-      <button className="primary danger-bg" onClick={() => {change(items.filter(item => item.id !== remove.id)); setRemove(undefined)}}>حذف</button>
-      <button className="secondary" onClick={() => setRemove(undefined)}>إلغاء</button></>}><p>سيُحذف قالب «{remove.title}» من جهازك.</p></Modal>}
-  </section>
-}
+export { Presets } from './PresetManager'
 
 function SettingRow({title, info, children}: {title: string; info?: string; children: React.ReactNode}) {
   return <div className="setting-row"><div><h3>{title}</h3>{info && <p>{info}</p>}</div>{children}</div>
-}
-function LocalEngines({notify}: {notify: Notify}) {
-  const [status, setStatus] = useState<Record<string, boolean>>({})
-  const [busy, setBusy] = useState('')
-  useEffect(() => {rpc<Record<string,boolean>>('engineStatus').then(setStatus).catch(e => notify(message(e)))}, [notify])
-  async function prepare(engine: string) {
-    setBusy(engine)
-    try {
-      setStatus(await rpc('prepare',{engine})); notify('المحرك جاهز للعمل دون اتصال.')
-    } catch (e) { notify(message(e, 'تعذّر تنزيل المحرك. تحقق من الاتصال بالإنترنت.')) }
-    finally { setBusy('') }
-  }
-  return <div>
-    <h2>المحركات الإضافية</h2>
-    <div className="surface settings-list">
-      {[['office','LibreOffice','لصيغ Office القديمة وللحفاظ على تنسيق المستندات.'],['ffmpeg','FFmpeg','لترميز الوسائط الكبيرة وضبط الحجم المستهدف وتشغيل Whisper.'],['whisper','Whisper · tiny · نحو 75 MB','تفريغ عربي وإنجليزي محليًا؛ يجهّز FFmpeg أولًا عند الحاجة.']].map(([id, title, info]) =>
-        <SettingRow key={id} title={title} info={info}>
-          {status[id] ? <span className="success"><Check size={16}/>جاهز</span> : <button className="secondary" disabled={!!busy} onClick={() => prepare(id)}>
-            {busy === id ? <Loader2 className="animate-spin" size={15}/> : <Download size={16}/>}تجهيز</button>}
-        </SettingRow>)}
-    </div>
-    <p className="note mt-3">يمكن تنزيل هذه المحركات مرة واحدة قبل العمل دون اتصال، أو عند الحاجة إليها. لن تُرفع أي ملفات.</p>
-  </div>
 }
 function UpdateSettings({value,change}: {value:Settings; change:(settings:Settings)=>void}) {
   const [checking,setChecking]=useState(false)
@@ -186,7 +116,6 @@ export function Preferences({value: v, change, notify, help, customize}: {value:
           </> : <SettingRow title="حماية الملفات الأصلية" info="لا يستبدل المتصفح ملفاتك الأصلية. حفظ التواريخ والاستبدال متاحان في تطبيق Windows."><Check size={18} className="success"/></SettingRow>}
         </div>
       </div>
-      {desktop && <LocalEngines notify={notify}/>}
       <UpdateSettings value={v} change={change}/>
     </div>
     <div className="mt-6"><button className="text-link" onClick={help}><RingIcon size={17}/>حول ALG-CONVERT والدعم الفني</button></div>

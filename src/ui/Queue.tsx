@@ -13,6 +13,11 @@ import { clearRecovery, download, saveRecovery } from '../lib/storage'
 import { desktop, send } from '../lib/native'
 
 export type Session = { tool: Tool; files: SourceFile[]; preset?: Preset; target?: string; targets?: string[]; options?: Partial<Options>; recoveryIds?:string[] }
+function createJob(file:SourceFile,tool:Tool,target:string|undefined,native:boolean,preset?:Preset){
+  const job=newJob(file,tool,target,native)
+  if(preset?.inputGroup&&group(extension(file.name))!==preset.inputGroup)return {...job,status:'error' as const,incompatible:true,error:'هذا الإعداد مخصص لفئة ملفات مختلفة.'}
+  return job
+}
 export function Queue({session, settings, presets, close, choose, finished, notify, drag}: {
   session: Session; settings: Settings; presets: Preset[]; close: () => void; choose: () => void
   finished: (items: RecordItem[]) => void; notify: (text: string) => void; drag: boolean
@@ -20,9 +25,10 @@ export function Queue({session, settings, presets, close, choose, finished, noti
   const { tool, files, preset } = session
   const [opts, setOpts] = useState({...toolDefaults(tool, settings.strip), ...preset?.options, ...session.options})
   const [presetId, setPresetId] = useState(preset?.id || '')
+  const activePreset=presets.find(item=>item.id===presetId)||(preset?.id===presetId?preset:undefined)
   const [fixed, setFixed] = useState(preset?.target || session.target)
   const [jobs, setJobs] = useState<Job[]>(() => files.map((file,index) => {
-    const job=newJob(file,tool,session.targets?.[index]||fixed,desktop)
+    const job=createJob(file,tool,session.targets?.[index]||fixed,desktop,preset)
     return session.recoveryIds?.[index] ? {...job,id:session.recoveryIds[index]} : job
   }))
   const [compare, setCompare] = useState<Job>()
@@ -34,10 +40,10 @@ export function Queue({session, settings, presets, close, choose, finished, noti
   const controller = useRef<AbortController>(null)
   const control = useRef<ReturnType<typeof createBatchControl> | undefined>(undefined)
   useEffect(() => {
-    const added = files.slice(count.current).map(file => newJob(file, tool, fixed, desktop))
+    const added = files.slice(count.current).map(file => createJob(file,tool,fixed,desktop,activePreset))
     count.current = files.length
     if (added.length) setJobs(prev => [...prev, ...added])
-  }, [files, fixed, tool])
+  }, [files, fixed, tool, activePreset?.id])
 
   const recoverySignature = jobs.map(job => `${job.id}:${job.target}:${job.status === 'done'}`).join('|')
   useEffect(() => {
@@ -71,7 +77,7 @@ export function Queue({session, settings, presets, close, choose, finished, noti
   const progress = Math.round(jobs.reduce((sum,j) => sum + (j.status === 'error' ? 100 : j.progress),0)/Math.max(1,jobs.length))
   useEffect(() => {if (desktop) send('activityProgress',{percent:working ? progress : -1})}, [working,progress])
   const missing = !valid.some(j => !j.incompatible) || (merged && !!failed.length && valid.length !== pending.length)
-  const showPreset = presets.filter(p => choices.includes(p.target))
+  const showPreset = presets.filter(p => (p.tool||'convert')===tool && choices.includes(p.target) && (!p.inputGroup || pending.some(job=>group(extension(job.file.name))===p.inputGroup)))
   const canChange = !working && (!merged || !result.length)
   function update(ids: string[], partial: Partial<Job>) {
     setJobs(prev => prev.map(job => ids.includes(job.id) ? {...job, ...partial} : job))
@@ -80,11 +86,20 @@ export function Queue({session, settings, presets, close, choose, finished, noti
     setFixed(to); update(valid.map(j => j.id), {target: to, error: undefined, incompatible:false, status: 'ready'})
   }
   function selectPreset(id: string) {
+    const selected=presets.find(item=>item.id===id&&(item.tool||'convert')===tool)
+    if(id&&!selected)return notify('هذا الإعداد المسبق مخصص لأداة أخرى.')
+    if(selected?.inputGroup&&!pending.some(job=>group(extension(job.file.name))===selected.inputGroup))
+      return notify('لا توجد ملفات في القائمة توافق فئة الإدخال لهذا الإعداد.')
     setPresetId(id)
-    const p = presets.find(p => p.id === id)
-    setOpts({...toolDefaults(tool, settings.strip), ...p?.options})
-    if (p) setTarget(p.target)
-    else setFixed(undefined)
+    setOpts({...toolDefaults(tool,settings.strip),...selected?.options})
+    setFixed(selected?.target)
+    setJobs(current=>current.map(job=>{
+      if(job.status==='done')return job
+      if(selected?.inputGroup&&group(extension(job.file.name))!==selected.inputGroup)
+        return {...job,target:'',status:'error',incompatible:true,error:'هذا الإعداد مخصص لفئة ملفات مختلفة.'}
+      const next=createJob(job.file,tool,selected?.target,desktop,selected)
+      return {...next,id:job.id}
+    }))
   }
   function move(from: number, to: number) {
     const list = [...jobs]
