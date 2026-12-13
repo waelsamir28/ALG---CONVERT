@@ -34,7 +34,7 @@ try {
   await page.goto(origin)
   await page.waitForSelector('.dropzone')
   assert.equal(await page.locator('html').getAttribute('dir'),'rtl')
-  assert.deepEqual(await page.locator('.brand img').evaluate(async image => {await image.decode();return [image.naturalWidth,image.naturalHeight]}),[248,230])
+  assert.deepEqual(await page.locator('.sidebar-brand .brand img').evaluate(async image => {await image.decode();return [image.naturalWidth,image.naturalHeight]}),[248,230])
   assert.match(await page.locator('link[rel="icon"]').getAttribute('href'),/brand\.png$/)
   assert.equal(await page.locator('.quick-tool').count(),6)
   assert.equal(await page.locator('.history-row').count(),0)

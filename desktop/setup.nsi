@@ -6,7 +6,7 @@ OutFile "..\artifacts\ALG-CONVERT-Setup-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\ALG-CONVERT"
 ShowInstDetails show
 ShowUninstDetails show
-!define Version "2.0.1"
+!define Version "2.0.2"
 BrandingText "ALG-CONVERT ${Version}"
 VIProductVersion "${Version}.0"
 VIAddVersionKey "ProductName" "ALG-CONVERT"
