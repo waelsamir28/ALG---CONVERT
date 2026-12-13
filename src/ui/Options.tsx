@@ -5,7 +5,7 @@ import { extension, group, targets } from '../lib/formats'
 import { desktop, readNative } from '../lib/native'
 import { Checkbox, Select } from './Common'
 
-const needed: Tool[] = ['rename','word','transcribe','data','subtitle','model','upscale','resize','rotate','pixel','crop','cutout','ocr','extract','watermark','protect','frame','trim','compress']
+const needed: Tool[] = ['rename','word','transcribe','data','subtitle','model','upscale','resize','rotate','pixel','crop','cutout','ocr','extract','split','merge','watermark','protect','frame','trim','compress']
 function PreviewRegion({file, value: v}: {file: SourceFile; value: Options}) {
   const [url, setUrl] = useState('')
   useEffect(() => {
@@ -33,7 +33,7 @@ export function OptionsForm({value: v, change, tool, types, target, file, preset
   const speech = media && target === 'txt'
   const sizeTarget = (images && ['jpg','webp'].includes(target)) || (media && ['mp4','mov','mkv','webm','mp3','aac','m4a','opus'].includes(target))
   const quality = !speech && !(sizeTarget && v.maxMB) && (images || media || (pdf && kind === 'image')) && !['ocr', 'trace'].includes(tool)
-  const range = tool === 'extract' || (pdf && !['split','pdfCompress','compress','protect'].includes(tool))
+  const range = tool === 'extract' || tool === 'split' || (pdf && !['pdfImages','pdfCompress','compress','protect'].includes(tool))
   const [open, setOpen] = useState(!!preset || needed.includes(tool))
   const update = (partial: Partial<Options>) => change({...v, ...partial})
   const num = (key: keyof Options, label: string, max: number, min = 0, placeholder = 'تلقائي') =>
@@ -54,7 +54,11 @@ export function OptionsForm({value: v, change, tool, types, target, file, preset
       {tool === 'protect' && <label className="field">كلمة مرور الملف<input type="password" dir="auto" autoComplete="new-password" placeholder="أدخل كلمة مرور قوية" value={v.password} onChange={e => update({password: e.target.value})}/></label>}
       {tool === 'watermark' && <label className="field">نص العلامة المائية<input value={v.text} maxLength={120} placeholder="مثال: للاستخدام الداخلي" onChange={e => update({text: e.target.value})}/></label>}
       {tool === 'ocr' && <label className="field">لغة النص<Select label="لغة النص" options={{'ara+eng':'العربية والإنجليزية', ara:'العربية', eng:'الإنجليزية'}} value={v.lang} onChange={lang => update({lang})}/></label>}
-      {range && <label className="field">{tool === 'merge' ? 'ترتيب الصفحات بعد الدمج' : 'نطاق الصفحات وترتيبها'}<input placeholder={tool === 'extract' ? 'مثال: 3,1-2,5' : 'كل الصفحات أو مثال: 3,1-2,5'} dir="auto" value={v.pages} onChange={e => update({pages: e.target.value})}/></label>}
+      {tool==='merge'&&types.length>0&&types.every(type=>group(type)==='image')&&<label className="field">حجم صفحات دمج الصور<Select label="حجم صفحات دمج الصور" value={v.pageLayout}
+        options={{'a4-portrait':'A4 · طولي','a4-landscape':'A4 · عرضي',original:'حسب أبعاد الصور'}} onChange={pageLayout=>update({pageLayout:pageLayout as Options['pageLayout']})}/>
+        <span className="muted">توضع كل صورة في صفحة مستقلة مع الحفاظ على تناسب أبعادها.</span></label>}
+      {range && <label className="field">{tool === 'merge' ? 'ترتيب الصفحات بعد الدمج' : tool==='split' ? 'نطاق الصفحات المطلوب تقسيمها' : 'نطاق الصفحات وترتيبها'}<input placeholder={tool === 'extract' ? 'مثال: 3,1-2,5' : tool==='split' ? 'كل الصفحات أو مثال: 2-6' : 'كل الصفحات أو مثال: 3,1-2,5'} dir="auto" value={v.pages} onChange={e => update({pages: e.target.value})}/>
+        {tool==='split'&&<span className="muted">ستُنزّل الصفحات المحددة كملفات PDF منفصلة داخل ZIP.</span>}</label>}
       {pdf && target === 'docx' && <label className="field">تخطيط Word<Select label="تخطيط Word" value={v.wordMode}
         options={{editable:'نص وجداول وصور قابلة للتحرير', visual:'مطابقة الصفحات كصور ثابتة', plain:'نص فقط'}} onChange={wordMode => update({wordMode:wordMode as Options['wordMode']})}/>
         <span className="muted">{v.wordMode === 'visual' ? 'يحافظ على شكل الصفحات دون إمكانية تحرير النص.' : 'قد يختلف ترتيب الأعمدة والجداول المعقّدة. للصفحات الممسوحة استخدم OCR لاستخراج النص.'}</span></label>}

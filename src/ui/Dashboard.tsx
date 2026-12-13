@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowUpLeft, Check, ChevronDown, CircleHelp, Clock3, Cpu, FolderOpen, FolderSync, Headset, History, House, Info, Keyboard, Layers, Link, Maximize, Menu, Minimize, Moon, Palette, PanelRightClose, PanelRightOpen, Plus, Search, Settings2, Settings as SettingsIcon, ShieldCheck, SlidersHorizontal, Sun, UploadCloud, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpLeft, Check, ChevronDown, CircleHelp, Clock3, Cpu, FolderOpen, FolderSync, Headset, History, House, Info, Keyboard, Layers, Link, Maximize, Menu, Minimize, Moon, Palette, PanelRightClose, PanelRightOpen, Plus, Search, Settings2, Settings as SettingsIcon, ShieldCheck, SlidersHorizontal, Sparkles, Sun, UploadCloud, X } from 'lucide-react'
 import { motion } from 'framer-motion'
+import type { CSSProperties } from 'react'
+import { appThemes, type AppThemeId } from '../lib/app-themes'
 import { allTools, categories, quickTools, tools, type Page, type Tool, type Settings } from '../lib/model'
 import type { FormatCategory } from '../lib/format-categories'
 import { FolderArt, Logo, RingIcon, ToolIcon } from './Icons'
@@ -39,7 +41,6 @@ export function Sidebar({page,go,open,closeMobile,collapsed,toggleCollapsed}:{
           {collapsed?<PanelRightOpen size={19}/>:<PanelRightClose size={19}/>}<span>طي الشريط الجانبي</span>
         </button>
         <div className="sidebar-social">
-          <button onClick={()=>window.open('https://github.com/waelsamir28/ALG---CONVERT','_blank','noopener,noreferrer')}>GitHub</button>
           <button onClick={()=>window.open('https://github.com/sponsors','_blank','noopener,noreferrer')}>دعم المشروع</button>
         </div>
         <span className="sidebar-version latin" dir="ltr">ALG-CONVERT · v{APP_VERSION}</span>
@@ -48,14 +49,36 @@ export function Sidebar({page,go,open,closeMobile,collapsed,toggleCollapsed}:{
   </>
 }
 
-export function Topbar({page,go,settings,toggleDark,fullscreen,toggleFull,help,mobileNavOpen,toggleNav}:{
-  page:Page;go:(page:Page)=>void;settings:Settings;toggleDark:()=>void;fullscreen:boolean;toggleFull:()=>void;help:()=>void;mobileNavOpen:boolean;toggleNav:()=>void
+function MagicThemePicker({selected,onChange}:{selected:AppThemeId;onChange:(theme:AppThemeId)=>void}){
+  const [open,setOpen]=useState(false),root=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    if(!open)return
+    const outside=(event:PointerEvent)=>{if(!root.current?.contains(event.target as Node))setOpen(false)}
+    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape')setOpen(false)}
+    window.addEventListener('pointerdown',outside);window.addEventListener('keydown',escape)
+    return()=>{window.removeEventListener('pointerdown',outside);window.removeEventListener('keydown',escape)}
+  },[open])
+  return <div className="magic-theme-picker" ref={root}>
+    <button className="magic-theme-trigger" aria-label="الثيمات السحرية" title="تغيير ثيم البرنامج" aria-expanded={open} onClick={()=>setOpen(value=>!value)}><Sparkles size={20}/></button>
+    {open&&<motion.div className="magic-theme-menu" role="dialog" aria-label="ثيمات البرنامج" initial={{opacity:0,y:-7,scale:.96}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,y:-5}}>
+      <header><b>اختَر ثيم البرنامج</b><span>6 ثيمات</span></header>
+      <div className="magic-theme-list">{appThemes.map(theme=><button key={theme.id} className="magic-theme-option" aria-label={theme.name} aria-pressed={selected===theme.id}
+        style={{'--swatch':theme.color} as CSSProperties} onClick={()=>{onChange(theme.id);setOpen(false)}}>
+        <i/><span>{theme.name}</span>{selected===theme.id&&<Check size={16}/>}</button>)}</div>
+      <small>يتناسق كل ثيم مع الوضع النهاري والليلي</small>
+    </motion.div>}
+  </div>
+}
+
+export function Topbar({page,go,settings,toggleDark,changeAppTheme,fullscreen,toggleFull,help,mobileNavOpen,toggleNav}:{
+  page:Page;go:(page:Page)=>void;settings:Settings;toggleDark:()=>void;changeAppTheme:(theme:AppThemeId)=>void;fullscreen:boolean;toggleFull:()=>void;help:()=>void;mobileNavOpen:boolean;toggleNav:()=>void
 }){
   return <header className="topbar"><div className="topbar-inner">
     <IconButton className="mobile-menu" label={mobileNavOpen?'إغلاق قائمة التنقل':'فتح قائمة التنقل'} onClick={toggleNav}>{mobileNavOpen?<X size={21}/>:<Menu size={21}/>}</IconButton>
-    <button className="topbar-brand" aria-label="ALG-CONVERT الرئيسية" onClick={()=>go('home')}><Logo/></button>
-    <h1 className="topbar-title">{pageTitles[page]}</h1>
+    <div className="topbar-brand-block"><button className="topbar-brand" aria-label="ALG-CONVERT الرئيسية" onClick={()=>go('home')}><Logo/></button><span className="topbar-caption">محول ملفات محلي وآمن</span></div>
+    <div className="topbar-page-heading"><span>مساحة العمل</span><h1 className="topbar-title">{pageTitles[page]}</h1></div>
     <div className="window-actions">
+      <MagicThemePicker selected={settings.appTheme} onChange={changeAppTheme}/>
       <IconButton label={settings.dark?'الوضع النهاري':'الوضع الليلي'} onClick={toggleDark}>{settings.dark?<Sun size={21}/>:<Moon size={21}/>}</IconButton>
       <IconButton label={fullscreen?'الخروج من ملء الشاشة':'ملء الشاشة'} onClick={toggleFull}>{fullscreen?<Minimize size={20}/>:<Maximize size={20}/>}</IconButton>
       <i className="divider"/><IconButton label="المساعدة" onClick={help}><CircleHelp size={22}/></IconButton>

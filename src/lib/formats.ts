@@ -99,7 +99,8 @@ export function targets(ext: string, tool: Tool = 'convert', native = false): st
   if (tools[tool].category === 'pdf') {
     if (!pdf) return []
     if (tool === 'long') return ['jpg', 'png', 'webp']
-    return [tool === 'split' ? 'zip' : 'pdf']
+    if (tool === 'pdfImages' || tool === 'split') return ['zip']
+    return ['pdf']
   }
   if (tool !== 'convert' && (tools[tool].category === 'images' ? !image : kind !== tool)) return []
   if (image) {

@@ -5,7 +5,7 @@ import { uid } from './model'
 import { desktop, readNative, rpc, saveNative, type NativeFile } from './native'
 import { db, grant, writeUnique } from './storage'
 import { processImage, runWorker, type Progress } from './processing'
-import { modifyPDF, pdfPicture, recognize } from './pdf'
+import { extractPdfImages, modifyPDF, pdfPicture, pdfSourceKey, recognize } from './pdf'
 import { pdfWord } from './word'
 import { convertDocument } from './documents'
 import { mapFile } from './geometry'
@@ -43,6 +43,7 @@ async function engine(sources: SourceFile[], to: string, tool: Tool, opts: Optio
   }
   const files = await Promise.all(sources.map(readNative))
   const [file] = files
+  if(tool==='pdfImages')return extractPdfImages(files.map((blob,index)=>({blob,sourceKey:pdfSourceKey(sources[index]),name:sources[index].name})),opts.imageSelection,progress,signal)
   if (repack) {
     return runWorker('archive', {files, ext, to, repack: kind === 'archive' && tool !== 'archive' && tool !== 'compress'}, progress, signal)
   }
@@ -91,7 +92,7 @@ export async function convert({files, to, tool, opts, progress, watch, folder, s
   const from = extension(file.name)
   const rawName = opts.name.trim()
   const baseNameInput = tool === 'rename' && extension(rawName) === to ? baseName(rawName) : rawName
-  const title = baseNameInput ? baseNameInput + (index ? `-${index+1}` : '') : baseName(file.name) + (tool === 'merge' ? '-merged' : '')
+  const title = baseNameInput ? baseNameInput + (index ? `-${index+1}` : '') : baseName(file.name) + (tool === 'merge' ? '-merged' : tool==='pdfImages' ? '-images' : '')
   let name = `${sanitize(title)}.${to}`
   progress(5)
   if (tool === 'rename' && desktop && file.token) {

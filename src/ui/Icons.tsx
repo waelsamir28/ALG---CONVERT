@@ -1,6 +1,6 @@
 import { ScanLine, AudioLines } from 'lucide-react'
 import { useId } from 'react'
-import { Archive, BookText, Box, Crop, FileDigit, FileLock2, Files, FileText, FlipHorizontal2, Frame, Grid2X2, ImageDown, Map, Maximize, PenLine, RotateCw, Scissors, Shrink, Stamp, SwatchBook, Type } from 'lucide-react'
+import { Archive, BookText, Box, Crop, FileDigit, FileLock2, Files, FileText, FlipHorizontal2, Frame, Grid2X2, ImageDown, Images, Map, Maximize, PenLine, RotateCw, Scissors, Shrink, Stamp, SwatchBook, Type } from 'lucide-react'
 import type { Tool } from '../lib/model'
 import { group } from '../lib/formats'
 
@@ -18,7 +18,7 @@ export function RingIcon({ size = 20 }: {size?: number}) {
 const secondaryIcons = {
   upscale: ScanLine, word: FileText, transcribe: AudioLines, rename: PenLine, data: FileText, subtitle: FileText, model: Box,
   convert: Files, resize: Maximize, rotate: RotateCw, cutout: SwatchBook, trace: PenLine, crop: Crop, pixel: Grid2X2,
-  split: Scissors, extract: FileText, watermark: Stamp, number: FileDigit, protect: FileLock2, long: ImageDown,
+  split: Scissors, extract: FileText, pdfImages: Images, watermark: Stamp, number: FileDigit, protect: FileLock2, long: ImageDown,
   pdfCompress: Shrink, trim: Scissors, frame: Frame, archive: Archive, document: BookText, font: Type, drawing: Box, map: Map,
 }
 const palette: Record<string, [string, string, string]> = {
