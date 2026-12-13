@@ -1,9 +1,9 @@
 import type { PDFDocument } from 'pdf-lib'
-import type { PDFDocumentProxy } from 'pdfjs-dist'
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import { createWorker } from 'tesseract.js'
 import { zipSync } from 'fflate'
-import type { Tool, Options, InputFile } from './model'
-import { contentType, extension } from './formats'
+import type { Tool, Options, InputFile, SourceFile } from './model'
+import { baseName, contentType, extension, sanitize } from './formats'
 import { blobOf, canvas, canvasBlob, engineRoot, load, processImage, type Progress } from './processing'
 
 const lib = () => load<typeof import('pdf-lib')>('pdf-lib.js')
@@ -13,6 +13,141 @@ export async function openPDF(file: Blob) {
   return js.getDocument({data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false,
     cMapUrl: engineRoot + 'cmaps/', cMapPacked: true, standardFontDataUrl: engineRoot + 'standard_fonts/'}).promise
 }
+
+export type PdfImage = {id:string; page:number; width:number; height:number; blob:Blob}
+type PdfImageData = {width:number; height:number; kind?:number; data?:Uint8Array|Uint8ClampedArray|ArrayBuffer|null; bitmap?:ImageBitmap}
+
+const pdfSourceIds=new WeakMap<object,number>()
+let nextPdfSourceId=0
+export function pdfSourceKey(file: SourceFile) {
+  const modified = 'lastModified' in file ? file.lastModified : 0
+  const token = 'token' in file && file.token ? `:${encodeURIComponent(file.token)}` : ''
+  let instance=pdfSourceIds.get(file as object)
+  if(!instance){instance=++nextPdfSourceId;pdfSourceIds.set(file as object,instance)}
+  return `${encodeURIComponent(file.name)}:${file.size}:${modified}${token}:source-${instance}`
+}
+export const pdfImageChoice = (file: SourceFile, imageId: string) => `${pdfSourceKey(file)}::${imageId}`
+
+function imageCanvas(image: PdfImageData) {
+  const width=Math.floor(image.width),height=Math.floor(image.height)
+  if(width<1||height<1)throw new Error('أبعاد صورة PDF غير صالحة.')
+  const output=canvas(width,height),ctx=output.getContext('2d',{willReadFrequently:true})!
+  if(image.bitmap){ctx.drawImage(image.bitmap,0,0,width,height);return output}
+  const source=image.data
+  if(source){
+    const bytes=source instanceof Uint8Array||source instanceof Uint8ClampedArray?source:new Uint8Array(source)
+    const pixels=ctx.createImageData(width,height),rgba=pixels.data
+    if(image.kind===3||bytes.length>=width*height*4){rgba.set(bytes.subarray(0,width*height*4))}
+    else if(image.kind===2||bytes.length>=width*height*3){
+      for(let src=0,dst=0;src+2<bytes.length&&dst<rgba.length;src+=3,dst+=4){rgba[dst]=bytes[src];rgba[dst+1]=bytes[src+1];rgba[dst+2]=bytes[src+2];rgba[dst+3]=255}
+    }else if(image.kind===1||bytes.length>=Math.ceil(width/8)*height){
+      const row=Math.ceil(width/8)
+      for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+        const value=(bytes[y*row+(x>>3)]>>(7-(x&7)))&1,shade=value?255:0,at=(y*width+x)*4
+        rgba[at]=rgba[at+1]=rgba[at+2]=shade;rgba[at+3]=255
+      }
+    }else throw new Error('صيغة صورة PDF غير مدعومة.')
+    ctx.putImageData(pixels,0,0)
+    return output
+  }
+  ctx.drawImage(image as unknown as CanvasImageSource,0,0,width,height)
+  return output
+}
+
+function croppedImageCanvas(image: PdfImageData, crop:{x:number;y:number;w:number;h:number}){
+  const source=imageCanvas(image)
+  const sx=Math.max(0,Math.floor(crop.x)),sy=Math.max(0,Math.floor(crop.y))
+  const width=Math.max(1,Math.min(source.width-sx,Math.ceil(crop.w)))
+  const height=Math.max(1,Math.min(source.height-sy,Math.ceil(crop.h)))
+  const output=canvas(width,height)
+  output.getContext('2d')!.drawImage(source,sx,sy,width,height,0,0,width,height)
+  source.width=0;source.height=0
+  return output
+}
+
+async function resolvedPdfObject(page:PDFPageProxy,id:string):Promise<unknown>{
+  const stores=[page.objs,page.commonObjs]
+  for(const store of stores)if(store.has(id))return store.get(id)
+  return new Promise(resolve=>{
+    let settled=false
+    const finish=(value:unknown)=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value)}
+    const timer=window.setTimeout(()=>finish(undefined),5000)
+    for(const store of stores)try{store.get(id,finish)}catch{/* Try the next PDF.js object store. */}
+  })
+}
+
+export async function scanPdfImages(file:Blob,progress:Progress=()=>{},signal?:AbortSignal){
+  const pdf=await openPDF(file),js=await load<typeof import('pdfjs-dist')>('pdf.min.mjs'),images:PdfImage[]=[]
+  const seen=new Set<string>(),maxImages=300
+  async function append(image:unknown,id:string,pageNumber:number,dedupe?:string,crop?:{x:number;y:number;w:number;h:number}){
+    if(!image||images.length>=maxImages||dedupe&&seen.has(dedupe))return
+    if(dedupe)seen.add(dedupe)
+    const data=image as PdfImageData
+    if(!Number.isFinite(data.width)||!Number.isFinite(data.height)||data.width<2||data.height<2||data.width>32767||data.height>32767||data.width*data.height>96000000)return
+    const output=crop?croppedImageCanvas(data,crop):imageCanvas(data)
+    const width=output.width,height=output.height,blob=await canvasBlob(output)
+    output.width=0;output.height=0
+    if(blob.size)images.push({id,page:pageNumber,width,height,blob})
+  }
+  try{
+    for(let pageNumber=1;pageNumber<=pdf.numPages&&images.length<maxImages;pageNumber++){
+      signal?.throwIfAborted()
+      const page=await pdf.getPage(pageNumber),list=await page.getOperatorList(),ops=js.OPS
+      for(let op=0;op<list.fnArray.length&&images.length<maxImages;op++){
+        signal?.throwIfAborted()
+        const fn=list.fnArray[op],args=list.argsArray[op]||[],key=`p${pageNumber}-o${op}`
+        if(fn===ops.paintImageXObject||fn===ops.paintImageXObjectRepeat){
+          const objectId=args[0]
+          if(typeof objectId==='string')await append(await resolvedPdfObject(page,objectId),key,pageNumber,`object:${objectId}`)
+        }else if(fn===ops.paintInlineImageXObject){
+          await append(args[0],key,pageNumber)
+        }else if(fn===ops.paintInlineImageXObjectGroup){
+          const [image,maps]=args as [PdfImageData,Array<{x:number;y:number;w:number;h:number}>]
+          for(const [i,region] of (maps||[]).entries())await append(image,`${key}-g${i+1}`,pageNumber,undefined,region)
+        }else if(fn===ops.paintImageMaskXObject||fn===ops.paintImageMaskXObjectRepeat){
+          const mask=args[0] as {data:string|Uint8Array;width:number;height:number}
+          const raw=typeof mask?.data==='string'?await resolvedPdfObject(page,mask.data):mask?.data
+          const dedupe=typeof mask?.data==='string'?`mask:${mask.data}`:undefined
+          if(raw instanceof Uint8Array||raw instanceof Uint8ClampedArray)await append({width:mask.width,height:mask.height,kind:1,data:raw},key,pageNumber,dedupe)
+          else await append(raw,key,pageNumber,dedupe)
+        }else if(fn===ops.paintImageMaskXObjectGroup){
+          const masks=args[0] as Array<{data:string|Uint8Array;width:number;height:number}>
+          for(const [i,mask] of (masks||[]).entries()){
+            const raw=typeof mask.data==='string'?await resolvedPdfObject(page,mask.data):mask.data
+            const dedupe=typeof mask.data==='string'?`mask:${mask.data}:${i}`:undefined
+            if(raw instanceof Uint8Array||raw instanceof Uint8ClampedArray)await append({width:mask.width,height:mask.height,kind:1,data:raw},`${key}-g${i+1}`,pageNumber,dedupe)
+            else await append(raw,`${key}-g${i+1}`,pageNumber,dedupe)
+          }
+        }
+      }
+      page.cleanup()
+      progress(8+82*pageNumber/pdf.numPages)
+    }
+    return images
+  }finally{await pdf.destroy()}
+}
+
+export async function extractPdfImages(files:{blob:Blob;sourceKey:string;name:string}[],selected:string[],progress:Progress,signal?:AbortSignal){
+  const output:Record<string,Uint8Array>=Object.create(null)
+  let completed=0,total=selected.length
+  for(const [fileIndex,source] of files.entries()){
+    signal?.throwIfAborted()
+    const prefix=`${source.sourceKey}::`,chosen=new Set(selected.filter(id=>id.startsWith(prefix)).map(id=>id.slice(prefix.length)))
+    if(!chosen.size)continue
+    const images=await scanPdfImages(source.blob,value=>progress(8+78*(fileIndex+value/100)/files.length),signal)
+    for(const image of images.filter(item=>chosen.has(item.id))){
+      signal?.throwIfAborted()
+      const stem=`${sanitize(baseName(source.name))}-page-${String(image.page).padStart(3,'0')}-image-${String(++completed).padStart(3,'0')}`
+      let name=`${stem}.png`,suffix=2
+      while(name in output)name=`${stem}-${suffix++}.png`
+      output[name]=new Uint8Array(await image.blob.arrayBuffer())
+      progress(88+12*completed/Math.max(1,total))
+    }
+  }
+  if(!Object.keys(output).length)throw new Error('حدّد صورة واحدة على الأقل من المعاينة.')
+  return blobOf(zipSync(output,{level:1}),'application/zip')
+}
+
 export function pages(range: string, max: number) {
   if (!range.trim()) return Array.from({length: max}, (_, i) => i + 1)
   const result: number[] = []
@@ -100,6 +235,14 @@ export async function pdfPicture(file: File, to: string, opts: Options, progress
 async function imagePage(doc: PDFDocument, file: InputFile, opts: Options, signal?: AbortSignal) {
   const blob = await processImage(file, 'jpg', opts, false, () => {}, signal)
   const image = await doc.embedJpg(await blob.arrayBuffer())
+  if(opts.pageLayout==='a4-portrait'||opts.pageLayout==='a4-landscape'){
+    const portrait=opts.pageLayout==='a4-portrait'
+    const pageWidth=portrait?595.28:841.89,pageHeight=portrait?841.89:595.28,margin=32
+    const ratio=Math.min((pageWidth-margin*2)/image.width,(pageHeight-margin*2)/image.height)
+    const width=image.width*ratio,height=image.height*ratio
+    doc.addPage([pageWidth,pageHeight]).drawImage(image,{x:(pageWidth-width)/2,y:(pageHeight-height)/2,width,height})
+    return
+  }
   const scale = 72 / (opts.dpi || 96)
   const width = image.width * scale, height = image.height * scale
   doc.addPage([width, height]).drawImage(image, {x: 0, y: 0, width, height})
@@ -127,16 +270,27 @@ async function decorate(doc: PDFDocument, tool: Tool, text: string) {
   }
 }
 export async function modifyPDF(files: InputFile[], tool: Tool, opts: Options, progress: Progress, signal?: AbortSignal) {
-  if (['protect', 'compress', 'pdfCompress', 'split'].includes(tool)) {
+  if(tool==='split'){
+    const {PDFDocument}=await lib()
+    const source=await PDFDocument.load(await files[0].arrayBuffer(),{updateMetadata:false})
+    const selected=pages(opts.pages,source.getPageCount()),outputs:Record<string,Uint8Array>=Object.create(null)
+    for(const [index,pageNumber] of selected.entries()){
+      signal?.throwIfAborted()
+      const single=await PDFDocument.create(),[page]=await single.copyPages(source,[pageNumber-1])
+      single.addPage(page)
+      const stem=`page-${String(pageNumber).padStart(3,'0')}`
+      let name=`${stem}.pdf`,suffix=2
+      while(name in outputs)name=`${stem}-${suffix++}.pdf`
+      outputs[name]=new Uint8Array(await single.save())
+      progress(12+78*(index+1)/selected.length)
+    }
+    return blobOf(zipSync(outputs,{level:1}),'application/zip')
+  }
+  if (['protect', 'compress', 'pdfCompress'].includes(tool)) {
     const {createQpdf} = await load<typeof import('@mssio/qpdf-wasm')>('qpdf/index.js')
     const engine = await createQpdf()
     try {
       progress(32)
-      if (tool === 'split') {
-        const {outputs} = await engine.split(files[0])
-        progress(74)
-        return blobOf(zipSync(Object.fromEntries(outputs.map((out, i) => [`page-${i+1}.pdf`, out])), {level: 1}))
-      }
       const {output} = tool === 'protect'
         ? await engine.encrypt(files[0], {userPassword: opts.password, ownerPassword: opts.password, bits: 256})
         : await engine.compress(files[0], {level: 9})

@@ -82,6 +82,7 @@ export function Preferences({value: v, change, notify, help, customize}: {value:
             <button aria-pressed={!v.dark} onClick={() => update({dark:false})}><Sun size={16}/>نهاري</button>
             <button aria-pressed={v.dark} onClick={() => update({dark:true})}><Moon size={16}/>ليلي</button>
           </div></SettingRow>
+          <SettingRow title="حركات القائمة الجانبية" info="فعّل أو أوقف حركة ظهور الشريط وطيّه وانتقال عناصره."><Switch checked={v.sidebarMotion} label="تفعيل حركات القائمة الجانبية" onChange={sidebarMotion=>update({sidebarMotion})}/></SettingRow>
           <SettingRow title="القائمة الدائرية" info="تظهر حول المؤشر عند السحب مع الضغط على الاختصار."><Switch checked={v.radial} label="القائمة الدائرية" onChange={radial => update({radial})}/></SettingRow>
           <button className="setting-row wheel-preference" aria-label="تخصيص القائمة الدائرية" onClick={customize}>
             <ThemeMark theme={v.wheel.theme} appearance={v.wheel} size={40}/>

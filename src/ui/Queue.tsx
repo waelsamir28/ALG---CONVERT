@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
-import { Columns2, ArrowDown, ArrowLeft, ArrowUp, Check, Download, FilePlus2, FolderOpen, Loader2, Pause, Play, Plus, RefreshCw, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Columns2, ArrowDown, ArrowLeft, ArrowUp, Check, Download, FilePlus2, FolderOpen, Images, Loader2, Pause, Play, Plus, RefreshCw, X } from 'lucide-react'
 import { Modal, IconButton, Select } from './Common'
 import { FileGlyph, ToolIcon } from './Icons'
 import { WheelFace } from './WheelFace'
 import { Comparison } from './Comparison'
 import { OptionsForm } from './Options'
+import { PdfImagePicker, type PdfImageScanStatus } from './PdfImagePicker'
 import { extension, group, newJob, targets, common } from '../lib/formats'
 import { message, sizeLabel, toolDefaults, tools, type Options, type SourceFile, type Job, type Preset, type RecordItem, type Settings, type Tool } from '../lib/model'
 import { runBatch } from '../lib/batch'
@@ -18,9 +19,9 @@ function createJob(file:SourceFile,tool:Tool,target:string|undefined,native:bool
   if(preset?.inputGroup&&group(extension(file.name))!==preset.inputGroup)return {...job,status:'error' as const,incompatible:true,error:'هذا الإعداد مخصص لفئة ملفات مختلفة.'}
   return job
 }
-export function Queue({session, settings, presets, close, choose, finished, notify, drag}: {
+export function Queue({session, settings, presets, close, choose, mergeImages, finished, notify, drag}: {
   session: Session; settings: Settings; presets: Preset[]; close: () => void; choose: () => void
-  finished: (items: RecordItem[]) => void; notify: (text: string) => void; drag: boolean
+  mergeImages:(files:SourceFile[])=>void; finished: (items: RecordItem[]) => void; notify: (text: string) => void; drag: boolean
 }) {
   const { tool, files, preset } = session
   const [opts, setOpts] = useState({...toolDefaults(tool, settings.strip), ...preset?.options, ...session.options})
@@ -35,6 +36,8 @@ export function Queue({session, settings, presets, close, choose, finished, noti
   const [working, setWorking] = useState(false)
   const [paused, setPaused] = useState(false)
   const [zipping, setZipping] = useState(false)
+  const [pdfImageStatus,setPdfImageStatus]=useState<PdfImageScanStatus>({loading:false,available:0,selected:0,failed:false})
+  const reportPdfImageScan=useCallback((status:PdfImageScanStatus)=>setPdfImageStatus(status),[])
   const count = useRef(files.length)
   const recoveryWarned = useRef(false)
   const controller = useRef<AbortController>(null)
@@ -73,10 +76,13 @@ export function Queue({session, settings, presets, close, choose, finished, noti
   const current = valid.every(j => j.target === valid[0].target) ? valid[0]?.target : ''
   const result = [...new Set(jobs.flatMap(j => j.result ? [j.result] : []))]
   const merged = tool === 'merge' || tool === 'archive'
+  const imageMerge = tool==='merge'&&types.length>0&&types.every(type=>group(type)==='image')
+  const canOfferImageMerge=(tool==='convert'||tool==='image')&&!result.length&&pending.length>1&&pending.every(job=>!job.incompatible&&!!job.target&&group(extension(job.file.name))==='image')
   const failed = jobs.filter(j => j.error)
   const progress = Math.round(jobs.reduce((sum,j) => sum + (j.status === 'error' ? 100 : j.progress),0)/Math.max(1,jobs.length))
   useEffect(() => {if (desktop) send('activityProgress',{percent:working ? progress : -1})}, [working,progress])
-  const missing = !valid.some(j => !j.incompatible) || (merged && !!failed.length && valid.length !== pending.length)
+  const missing = !valid.some(j => !j.incompatible) || (merged && !!failed.length && valid.length !== pending.length) ||
+    (tool==='pdfImages'&&(pdfImageStatus.loading||!pdfImageStatus.available||!pdfImageStatus.selected))
   const showPreset = presets.filter(p => (p.tool||'convert')===tool && choices.includes(p.target) && (!p.inputGroup || pending.some(job=>group(extension(job.file.name))===p.inputGroup)))
   const canChange = !working && (!merged || !result.length)
   function update(ids: string[], partial: Partial<Job>) {
@@ -134,7 +140,8 @@ export function Queue({session, settings, presets, close, choose, finished, noti
     }
   }
   const hint = failed.length ? `${failed.length} من الملفات تحتاج إلى مراجعة` : !pending.length && result.length ? 'اكتمل التحويل' : ''
-  return <><Modal title={tools[tool].title} icon={<ToolIcon tool={tool} size={35}/>} onClose={close} locked={working || zipping} wide footer={jobs.length > 0 && <>
+  const title=imageMerge?'دمج الصور إلى PDF':tools[tool].title
+  return <><Modal title={title} icon={<ToolIcon tool={tool} size={35}/>} onClose={close} locked={working || zipping} wide footer={jobs.length > 0 && <>
     {working ? <>
       <button className="secondary" onClick={() => {if (control.current?.paused) {control.current.resume();setPaused(false)} else {control.current?.pause();setPaused(true)}}}>
         {paused ? <Play size={16}/> : <Pause size={16}/>} {paused ? 'استئناف' : 'إيقاف مؤقت'}
@@ -149,15 +156,18 @@ export function Queue({session, settings, presets, close, choose, finished, noti
       {!!result.length && <button className={valid.length ? 'text-link' : 'primary'} onClick={() => get(result)} disabled={zipping}>
         {result[0].path ? <><FolderOpen size={18}/>فتح المجلد</> : <>{zipping ? <Loader2 className="animate-spin" size={18}/> : <Download size={18}/>}{result.length === 1 ? 'تنزيل الملف' : 'تنزيل الكل ZIP'}</>}
       </button>}
-      {(valid.length > 0 || !result.length) && <button className="primary" onClick={run} disabled={missing}><RefreshCw size={17}/>{tool === 'merge' ? 'دمج الملفات' : tool === 'compress' ? 'بدء الضغط' : 'بدء التحويل'}</button>}
+      {(valid.length > 0 || !result.length) && <button className="primary" onClick={run} disabled={missing}><RefreshCw size={17}/>{imageMerge?'دمج الصور':tool==='merge'?'دمج الملفات':tool==='pdfImages'?'استخراج الصور المحددة':tool === 'compress' ? 'بدء الضغط' : 'بدء التحويل'}</button>}
     </>}
   </>}>
-    <p className="note">{preset ? `القالب: ${preset.title}` : tools[tool].description}</p>
+    <p className="note">{preset ? `القالب: ${preset.title}` : imageMerge ? 'ادمج عدة صور في PDF منسّق؛ اختر حجم صفحات A4 الطولي أو العرضي.' : tools[tool].description}</p>
     {!jobs.length ? <button className={'add-surface' + (drag ? ' hover' : '')} onClick={choose}><FilePlus2 size={39} strokeWidth={1.5}/><b>اسحب وأفلت ملفاتك هنا</b><span className="primary"><Plus size={18}/>اختيار الملفات</span></button>
     : <>
       <div className="queue-toolbar">
         <span>{jobs.length === 1 ? 'ملف واحد' : jobs.length === 2 ? 'ملفان' : `${jobs.length} ${jobs.length < 11 ? 'ملفات' : 'ملفًا'}`} <bdi className="latin muted">({sizeLabel(jobs.reduce((n,j) => n+j.file.size,0))})</bdi></span>
-        {canChange && <button className="text-link" onClick={choose}><Plus size={17}/>إضافة ملفات</button>}
+        <div className="flex items-center gap-2">
+          {canOfferImageMerge&&<button className="text-link" onClick={()=>mergeImages(pending.map(job=>job.file))}><Images size={17}/>دمج الصور</button>}
+          {canChange && <button className="text-link" onClick={choose}><Plus size={17}/>إضافة ملفات</button>}
+        </div>
       </div>
       <div className="queue-list">
         {jobs.map((job,i) => {
@@ -197,7 +207,9 @@ export function Queue({session, settings, presets, close, choose, finished, noti
           ? <p className="queue-tip">سيُستخدم محرك LibreOffice المحلي. يتطلب تنزيلًا لمرة واحدة إن لم يكن مجهزًا.</p>
           : types.some(t => group(t) === 'document' && t !== 'pdf') && !opts.layout && <p className="queue-tip">التحويل المدمج للمستندات يعتمد على المحتوى النصي. قد يختلف تنسيق الصفحات والجداول.</p>}
         {types.includes('pdf') && group(current) === 'image' && <p className="queue-tip">ستُحفظ الصفحات في صورة واحدة طويلة.</p>}
-        <OptionsForm value={opts} change={setOpts} tool={tool} types={types} target={current || valid[0].target} file={valid[0].file}/>
+        {tool==='pdfImages'&&<PdfImagePicker files={jobs.filter(job=>extension(job.file.name)==='pdf').map(job=>job.file)} selected={opts.imageSelection}
+          onChange={imageSelection=>setOpts(previous=>({...previous,imageSelection}))} onStatus={reportPdfImageScan}/>}
+        {tool!=='pdfImages'&&<OptionsForm value={opts} change={setOpts} tool={tool} types={types} target={current || valid[0].target} file={valid[0].file}/>}
       </>}
       {result.length === 1 && result[0].path
         ? <p className="queue-tip">تم الحفظ في: <bdi dir="ltr" className="break-all">{result[0].path}</bdi></p>

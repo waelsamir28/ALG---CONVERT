@@ -1,4 +1,5 @@
 import { wheelDefaults, wheelPreferences, type WheelStyle } from './wheel'
+import { restoreAppTheme, type AppThemeId } from './app-themes'
 
 export type Page = 'home' | 'presets' | 'watch' | 'history' | 'settings' | 'shortcuts' | 'wheel' | 'fields' | 'theme' | 'engines' | 'about'
 export type Shortcut = 'Ctrl' | 'Alt' | 'Shift'
@@ -10,7 +11,7 @@ export type Settings = {
   wheelProfiles: WheelProfile[]; keyBindings: KeyboardBindings
   keepDates: boolean; overwrite: boolean; folder: string; tray: boolean; saveHistory: boolean
   smartWheel: boolean; floating: boolean; sound: boolean; notifications: boolean
-  adaptive: boolean; recover: boolean; autoUpdate: boolean
+  adaptive: boolean; recover: boolean; autoUpdate: boolean; sidebarMotion: boolean; appTheme: AppThemeId
   wheel: WheelStyle
 }
 export const wheelProfileDefaults: WheelProfile[] = [
@@ -52,10 +53,11 @@ export const defaults: Settings = {
   dark: false, shortcut: 'Ctrl', radial: true, concurrency: 3, strip: true,
   keepDates: true, overwrite: false, folder: '', tray: true, saveHistory: true,
   smartWheel: true, floating: false, sound: false, notifications: true,
-  adaptive: true, recover: true, autoUpdate: false, wheel: wheelDefaults,
+  adaptive: true, recover: true, autoUpdate: false, sidebarMotion: true, appTheme:'ocean', wheel: wheelDefaults,
   wheelProfiles:wheelProfileDefaults,keyBindings:keyBindingDefaults,
 }
-export const restoreSettings = (saved: Partial<Settings>): Settings => ({...defaults, ...saved, wheel:wheelPreferences(saved?.wheel),
+export const restoreSettings = (saved: Partial<Settings>): Settings => ({...defaults, ...saved, appTheme:restoreAppTheme(saved?.appTheme),
+  sidebarMotion:saved?.sidebarMotion!==false, wheel:wheelPreferences(saved?.wheel),
   wheelProfiles:restoreProfiles(saved?.wheelProfiles),keyBindings:restoreBindings(saved?.keyBindings)})
 
 export interface Options {
@@ -66,6 +68,7 @@ export interface Options {
   codec: string; name: string; layout: boolean; maxMB: number
   gpu: 'cpu' | 'auto' | 'nvenc' | 'qsv' | 'amf'; speech: 'ar' | 'ar-EG' | 'en' | 'auto'
   cutoutAI: boolean; upscale: 1 | 2 | 4; wordMode: 'editable' | 'visual' | 'plain'
+  pageLayout: 'original' | 'a4-portrait' | 'a4-landscape'; imageSelection: string[]
 }
 export const standard: Options = {
   quality: 88, width: 0, height: 0, percent: 100, dpi: 0, strip: true,
@@ -73,7 +76,7 @@ export const standard: Options = {
   region: 'none', x: 25, y: 25, w: 50, h: 50,
   pages: '', text: '', password: '', lang: 'ara+eng', start: 0, duration: 0,
   codec: 'libx264', name: '', layout: false, maxMB: 0, gpu: 'cpu', speech: 'ar-EG',
-  cutoutAI: false, upscale: 1, wordMode: 'editable',
+  cutoutAI: false, upscale: 1, wordMode: 'editable', pageLayout:'original', imageSelection:[],
 }
 
 export type Preset = {
@@ -94,14 +97,14 @@ export const categories = {
 export type Category = keyof typeof categories
 export type Tool = 'convert' | 'image' | 'compress' | 'merge' | 'video' | 'audio' | 'ocr' |
   'resize' | 'rotate' | 'cutout' | 'trace' | 'crop' | 'pixel' | 'split' | 'extract' |
-  'watermark' | 'number' | 'protect' | 'long' | 'pdfCompress' | 'trim' | 'frame' | 'archive' |
+  'watermark' | 'number' | 'protect' | 'long' | 'pdfCompress' | 'pdfImages' | 'trim' | 'frame' | 'archive' |
   'document' | 'font' | 'drawing' | 'map' | 'model' | 'data' | 'subtitle' | 'upscale' | 'word' | 'transcribe' | 'rename'
 
 export const tools: Record<Tool, { title: string; description: string; category: Category }> = {
   convert: { title: 'تحويل الملفات', description: 'اختر ملفاتك ثم حدّد الصيغة المطلوبة لكل ملف.', category: 'extra' },
   image: { title: 'تحويل الصور', description: 'غيّر صيغة الصور أو عدّل الأبعاد والجودة قبل التحويل.', category: 'images' },
   compress: { title: 'ضغط الملفات', description: 'قلّل حجم الصور والوسائط وملفات PDF أو اجمع ملفاتك في أرشيف ZIP.', category: 'extra' },
-  merge: { title: 'دمج PDF', description: 'اجمع ملفات PDF والصور في مستند واحد. استخدم الأسهم لترتيب الملفات.', category: 'pdf' },
+  merge: { title: 'دمج PDF والصور', description: 'اجمع ملفات PDF أو عدة صور في مستند واحد، واختر صفحات A4 الطولية أو العرضية للصور.', category: 'pdf' },
   video: { title: 'تحويل الفيديو', description: 'اختر صيغة الفيديو والجودة الملائمة لجهازك.', category: 'media' },
   audio: { title: 'استخراج الصوت', description: 'استخرج الصوت من فيديو أو حوّل بين صيغ الصوت المختلفة.', category: 'media' },
   ocr: { title: 'استخراج النصوص', description: 'تعرّف على النصوص العربية والإنجليزية في الصور وملفات PDF باستخدام OCR.', category: 'docs' },
@@ -115,8 +118,9 @@ export const tools: Record<Tool, { title: string; description: string; category:
   trace: { title: 'تحويل إلى SVG', description: 'تتبّع الأشكال والألوان لإنشاء مسارات متجهة قابلة للتكبير.', category: 'images' },
   crop: { title: 'قص الصور', description: 'اختر الجزء المطلوب كنسبة من أبعاد الصورة.', category: 'images' },
   pixel: { title: 'طمس جزء من الصورة', description: 'أخفِ التفاصيل الحساسة داخل منطقة تحددها.', category: 'images' },
-  split: { title: 'تقسيم PDF', description: 'احفظ كل صفحة كملف PDF مستقل داخل مجلد ZIP.', category: 'pdf' },
+  split: { title: 'تقسيم PDF', description: 'احفظ صفحات النطاق الذي تختاره كملفات PDF مستقلة داخل ZIP.', category: 'pdf' },
   extract: { title: 'استخراج وترتيب الصفحات', description: 'أدخل الصفحات والنطاقات بالترتيب المطلوب.', category: 'pdf' },
+  pdfImages: { title: 'استخراج الصور من PDF', description: 'اعرض الصور المضمّنة في PDF، حدّد الصور التي تريدها، ثم نزّلها في ملف ZIP.', category: 'pdf' },
   watermark: { title: 'إضافة علامة مائية', description: 'أضف نصًا شفافًا إلى صفحات المستند.', category: 'pdf' },
   number: { title: 'ترقيم الصفحات', description: 'أضف أرقامًا أسفل صفحات ملف PDF.', category: 'pdf' },
   protect: { title: 'حماية PDF', description: 'شفّر الملف بكلمة مرور باستخدام AES-256.', category: 'pdf' },
@@ -143,6 +147,7 @@ export function toolDefaults(tool: Tool, strip: boolean): Options {
   if (tool === 'resize') options.percent = 75
   if (tool === 'cutout') { options.removeBg = true; options.cutoutAI = true }
   if (tool === 'upscale') options.upscale = 2
+  if (tool === 'merge') options.pageLayout = 'a4-portrait'
   if (tool === 'crop' || tool === 'pixel') options.region = tool
   return options
 }

@@ -8,7 +8,7 @@ export async function runBatch(jobs: Job[], tool: Tool, opts: Options, settings:
   patch: (ids: string[], changes: Partial<Job>) => void, signal?: AbortSignal, watch = false, control?: BatchControl) {
   const usable = jobs.filter(job => job.status !== 'done' && !!job.target && !job.incompatible)
   if (!usable.length) return []
-  const merged = tool === 'merge' || tool === 'archive' || (tool === 'compress' && usable.every(job => job.target === 'zip'))
+  const merged = tool === 'merge' || tool === 'archive' || tool === 'pdfImages' || (tool === 'compress' && usable.every(job => job.target === 'zip'))
   const tasks = merged ? [usable] : usable.map(j => [j])
   if (settings.folder && !desktop) {
     const dir = await (await db()).get('location', 'save')

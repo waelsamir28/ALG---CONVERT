@@ -17,6 +17,7 @@ import { WheelProfiles } from './ui/WheelProfiles'
 import { Shortcuts } from './ui/Shortcuts'
 import { ThemePage } from './ui/ThemePage'
 import { About } from './ui/About'
+import { SplashScreen } from './ui/SplashScreen'
 import { defaultFormatCategories, restoreFormatCategories } from './lib/format-categories'
 import { defaults, initialPresets, message, restoreSettings, toolDefaults, uid, type SourceFile, type Page, type RecordItem, type Tool } from './lib/model'
 import { clearRecovery, db, download, getRecovery, useStored } from './lib/storage'
@@ -30,6 +31,9 @@ import { latestRelease } from './lib/update'
 
 export default function App() {
   const [page, setPage] = useState<Page>('home')
+  const [splash,setSplash]=useState(()=>{
+    try{return sessionStorage.getItem('alg.splash.seen')!=='true'}catch{return true}
+  })
   const [settings, setSettings] = useStored('preferences', defaults, restoreSettings)
   const [presets, setPresets] = useStored('presets', initialPresets)
   const [formatCategories, setFormatCategories] = useStored('formatCategories',defaultFormatCategories,restoreFormatCategories)
@@ -58,6 +62,12 @@ export default function App() {
     setToast(text); clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setToast(''), 4300)
   }, [])
+  useEffect(()=>{
+    if(!splash)return
+    try{sessionStorage.setItem('alg.splash.seen','true')}catch{/* Storage may be disabled in private contexts. */}
+    const timeout=window.setTimeout(()=>setSplash(false),1750)
+    return()=>window.clearTimeout(timeout)
+  },[splash])
   const close = () => { setModal(undefined); setWheel(undefined); actionRef.current = undefined }
   function go(key: Page) {
     close(); setPage(key); setMobileNavOpen(false); window.scrollTo({top:0})
@@ -119,6 +129,8 @@ export default function App() {
   }, [settings.recover,notify])
   useEffect(() => {
     document.documentElement.dataset.theme = settings.dark ? 'dark' : 'light'
+    document.documentElement.dataset.palette = settings.appTheme
+    document.documentElement.dataset.sidebarMotion = settings.sidebarMotion ? 'on' : 'off'
     syncSettings(settings, presets, rank)
   }, [settings, presets, rank])
   useEffect(() => {
@@ -320,7 +332,8 @@ export default function App() {
     <div className={'app-shell'+(sidebarCollapsed?' sidebar-collapsed':'')}>
       <Sidebar page={page} go={go} open={mobileNavOpen} closeMobile={()=>setMobileNavOpen(false)} collapsed={sidebarCollapsed} toggleCollapsed={()=>setSidebarCollapsed(value=>!value)}/>
       <div className="app-content">
-        <Topbar page={page} go={go} settings={settings} toggleDark={() => setSettings(prev=>({...prev,dark:!prev.dark}))} fullscreen={fullscreen} toggleFull={toggleFull}
+        <Topbar page={page} go={go} settings={settings} toggleDark={() => setSettings(prev=>({...prev,dark:!prev.dark}))}
+          changeAppTheme={appTheme=>setSettings(prev=>({...prev,appTheme}))} fullscreen={fullscreen} toggleFull={toggleFull}
           help={() => setModal('help')} mobileNavOpen={mobileNavOpen} toggleNav={()=>setMobileNavOpen(value=>!value)}/>
         <motion.main className={'page ' + page} key={page} initial={{opacity:.35,y:5}} animate={{opacity:1,y:0}} transition={{duration:.2}}>
           {page === 'home' && <>
@@ -342,7 +355,8 @@ export default function App() {
         <Footer support={() => setModal('support')} busy={!!busy} history={() => go('history')}/>
       </div>
     </div>
-    {session && <Queue session={session} choose={() => choose()} settings={settings} presets={presets} close={closeSession} finished={finished} notify={notify} drag={drag}/>}
+    {session && <Queue key={session.tool} session={session} choose={() => choose()} mergeImages={files=>setSession({tool:'merge',files})}
+      settings={settings} presets={presets} close={closeSession} finished={finished} notify={notify} drag={drag}/>}
     {modal === 'tools' && <ToolsModal close={close} onSelect={openTool}/>}
     {modal === 'formats' && <FormatsModal close={close} categories={formatCategories}/>}
     {(modal === 'help' || modal === 'support') && <Help support={modal === 'support'} radial={radial} close={close} shortcut={settings.shortcut}/>}
@@ -361,6 +375,7 @@ export default function App() {
       <WheelFace appearance={settings.wheel} dark={settings.dark} compact progress={Math.round(working.reduce((a,b) => a+b,0)/working.length)}/>
     </motion.div>}</AnimatePresence>
     <AnimatePresence>{toast && <motion.div key={toast} role="status" className="toast" initial={{y:15,opacity:0}} animate={{y:0,opacity:1}} exit={{y:10,opacity:0}}><Info size={18}/>{toast}{undoToast?.undoToken && <button className="text-link" onClick={()=>void undoRecord(undoToast)}><Undo2 size={16}/>تراجع</button>}<IconButton label="إخفاء الإشعار" onClick={() => setToast('')}><X size={16}/></IconButton></motion.div>}</AnimatePresence>
+    <SplashScreen visible={splash}/>
     <input type="file" ref={input} multiple hidden aria-label="الملفات" onChange={e => { accept(Array.from(e.target.files || [])); e.target.value = '' }}/>
     <input type="file" ref={directory} multiple hidden aria-label="المجلد" {...{webkitdirectory:''}} onChange={e => {accept(Array.from(e.target.files || [])); e.target.value = ''}}/>
   </>
