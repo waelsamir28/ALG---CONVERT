@@ -61,7 +61,7 @@
 .dial-editor-content {display:grid;grid-template-columns: 1.11fr 1fr;}
 .dial-options {padding:22px 27px 27px;min-width:0;}
 .dial-options h3 {font-size:16px;}
-.dial-themes {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:11px;}
+.dial-themes {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:11px;}
 .dial-themes button {background:var(--tint);color:var(--soft);position:relative;font-size:13.5px;font-weight:660;border:1.5px solid var(--line);display:grid;justify-items:center;align-content:center;gap:6px;min-height:98px;border-radius:14px;}
 .dial-themes .theme-mark {transition:transform .32s cubic-bezier(.22,.72,.32,1.22);}
 [data-theme=dark] .theme-mark path {stroke:#cce9ff;stroke-opacity:.26;stroke-width:3;}

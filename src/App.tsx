@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Info, Undo2, X } from 'lucide-react'
+import { Download, Info, Undo2, X } from 'lucide-react'
 import { Dashboard, Footer, FormatsModal, Help, ToolsModal, Topbar } from './ui/Dashboard'
 import { HistoryList } from './ui/History'
 import { Preferences, Presets } from './ui/Preferences'
@@ -10,7 +10,7 @@ import { Radial, openWheel, type RadialAction, type Wheel } from './ui/Radial'
 import { WheelEditor } from './ui/WheelEditor'
 import { WheelFace } from './ui/WheelFace'
 import { useWatch, WatchPage } from './ui/Watch'
-import { IconButton } from './ui/Common'
+import { IconButton, Modal } from './ui/Common'
 import { defaults, initialPresets, message, restoreSettings, toolDefaults, uid, type SourceFile, type Page, type RecordItem, type Tool } from './lib/model'
 import { clearRecovery, db, download, getRecovery, useStored } from './lib/storage'
 import { extension, formatRanking, newJob } from './lib/formats'
@@ -18,6 +18,7 @@ import { droppedFiles, inspectDrag, modifier } from './lib/drop'
 import { desktop, listen, registerDrops, rpc, send, syncSettings, type NativeEvent, type NativeFile } from './lib/native'
 import { runBatch } from './lib/batch'
 import { resultsZip } from './lib/convert'
+import { latestRelease } from './lib/update'
 
 export default function App() {
   const [page, setPage] = useState<Page>('home')
@@ -34,6 +35,8 @@ export default function App() {
   const [busy, setBusy] = useState(0)
   const [activity, setActivity] = useState<Record<string,number>>({})
   const [toast, setToast] = useState('')
+  const [updateTag, setUpdateTag] = useState('')
+  const announcedUpdate = useRef('')
   const [undoToast, setUndoToast] = useState<RecordItem>()
   const undoTimer = useRef(0)
   const input = useRef<HTMLInputElement>(null)
@@ -107,6 +110,22 @@ export default function App() {
     document.documentElement.dataset.theme = settings.dark ? 'dark' : 'light'
     syncSettings(settings, presets, rank)
   }, [settings, presets, rank])
+  useEffect(() => {
+    if (!settings.autoUpdate) return
+    const controller = new AbortController()
+    void latestRelease(controller.signal).then(release => {
+      if (!release?.newer || controller.signal.aborted || announcedUpdate.current === release.tag) return
+      announcedUpdate.current = release.tag
+      setUpdateTag(release.tag)
+    }).catch(() => {})
+    return () => controller.abort()
+  }, [settings.autoUpdate])
+  function openUpdatePage() {
+    const tag = updateTag
+    setUpdateTag('')
+    if (desktop) send('openReleases')
+    else window.open(`https://github.com/waelsamir28/ALG---CONVERT/releases/tag/${encodeURIComponent(tag)}`, '_blank', 'noopener,noreferrer')
+  }
   async function toggleFull() {
     try {
       if (desktop) {setFullscreen(await rpc<boolean>('fullscreen'));return}
@@ -293,6 +312,12 @@ export default function App() {
     {modal === 'tools' && <ToolsModal close={close} onSelect={openTool}/>}
     {modal === 'formats' && <FormatsModal close={close}/>}
     {(modal === 'help' || modal === 'support') && <Help support={modal === 'support'} radial={radial} close={close} shortcut={settings.shortcut}/>}
+    {updateTag && !modal && !wheel && !session && <Modal title="يتوفر تحديث جديد" icon={<Download size={20}/>} onClose={() => setUpdateTag('')} footer={<>
+      <button className="primary" onClick={openUpdatePage}><Download size={17}/>فتح صفحة الإصدار</button>
+      <button className="secondary" onClick={() => setUpdateTag('')}>لاحقًا</button>
+    </>}>
+      <p>يتوفر الإصدار <bdi dir="ltr" className="latin">{updateTag}</bdi> من ALG-CONVERT. سيفتح التطبيق صفحة GitHub الرسمية؛ لن يُنزّل البرنامج أو يثبّته تلقائيًا.</p>
+    </Modal>}
     {modal === 'url' && <LinkInput initial={url} close={close} accept={file => accept([file])}/>}
     {modal === 'wheel' && <WheelEditor rank={rank} settings={settings} presets={presets} close={closeEditor} save={next => {
       setSettings(prev => ({...prev,wheel:next})); closeEditor(); notify('تم حفظ إعدادات الدائرة.')

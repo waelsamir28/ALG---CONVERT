@@ -72,12 +72,16 @@ jobs:
             foreach ($file in 'AlgShell.msix','AlgShell.dll','alg-convert.exe') {
               & "$sdk\signtool.exe" sign /fd SHA256 /f $pfx /p $env:PFX_PASSWORD "artifacts/win-x64/$file"
               if ($LASTEXITCODE) { throw 'Code signing failed' }
+              & "$sdk\signtool.exe" verify /pa /v "artifacts/win-x64/$file"
+              if ($LASTEXITCODE) { throw "Signature verification failed: $file" }
             }
           } finally { Remove-Item $pfx -Force -ErrorAction SilentlyContinue }
       - name: Generate setup and portable package
         run: |
           $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
           if (!(Test-Path $nsis)) { choco install nsis -y --no-progress }
+          & .\scripts\build-installer-ui.ps1 -NsisRoot (Split-Path -Parent $nsis)
+          if ($LASTEXITCODE) { throw 'Full-width installer header build failed' }
           Copy-Item README.md artifacts/win-x64/README.md
           node scripts/uninstall.mjs
           if ($LASTEXITCODE) { throw 'Uninstall file list generation failed' }
@@ -97,6 +101,8 @@ jobs:
             $sdk = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1).FullName
             & $sdk sign /fd SHA256 /f $pfx /p $env:PFX_PASSWORD artifacts/ALG-CONVERT-Setup-x64.exe
             if ($LASTEXITCODE) { throw 'Setup signature failed' }
+            & $sdk verify /pa /v artifacts/ALG-CONVERT-Setup-x64.exe
+            if ($LASTEXITCODE) { throw 'Setup signature verification failed' }
           } finally { Remove-Item $pfx -Force -ErrorAction SilentlyContinue }
       - name: Install ALG-CONVERT and check the portable ZIP
         timeout-minutes: 5
@@ -179,6 +185,12 @@ jobs:
           test -s release-assets/ALG-CONVERT-Setup-x64.exe
           test -s release-assets/ALG-CONVERT-Portable-x64.zip
           find release-assets -maxdepth 1 -type f -printf '%f (%s bytes)\n'
+      - name: Generate SHA-256 checksums
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum ALG-CONVERT-Setup-x64.exe ALG-CONVERT-Portable-x64.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
       - name: Attach downloads to GitHub Release
         uses: softprops/action-gh-release@v3
         with:
@@ -186,6 +198,7 @@ jobs:
           files: |
             release-assets/ALG-CONVERT-Setup-x64.exe
             release-assets/ALG-CONVERT-Portable-x64.zip
+            release-assets/SHA256SUMS.txt
           overwrite_files: true
           fail_on_unmatched_files: true
           token: ${{ github.token }}
