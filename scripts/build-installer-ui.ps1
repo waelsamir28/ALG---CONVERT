@@ -5,12 +5,14 @@ $source = Join-Path $repo 'desktop\FullWidthHeader.rc'
 $outputDir = Join-Path $repo 'artifacts\installer-ui'
 $resource = Join-Path $outputDir 'FullWidthHeader.res'
 $output = Join-Path $outputDir 'FullWidthHeader.dll'
-$sdkInclude = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include\*" -Directory -ErrorAction SilentlyContinue |
-  Sort-Object FullName -Descending | Select-Object -First 1
+$windowsKit = Join-Path "${env:ProgramFiles(x86)}" 'Windows Kits\10'
+$sdkInclude = Get-ChildItem (Join-Path $windowsKit 'Include') -Directory -ErrorAction SilentlyContinue |
+  Where-Object { $_.Name -match '^\d+(\.\d+)+$' } |
+  Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
 
 if (!$sdkInclude) { throw 'Windows SDK headers were not found.' }
-$rc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\rc.exe" -ErrorAction SilentlyContinue |
-  Sort-Object FullName -Descending | Select-Object -First 1
+$rc = Get-ChildItem (Join-Path $windowsKit 'bin\*\x64\rc.exe') -ErrorAction SilentlyContinue |
+  Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
 $link = Get-ChildItem "$env:ProgramFiles\Microsoft Visual Studio\2022\*\VC\Tools\MSVC\*\bin\Hostx64\x64\link.exe" -ErrorAction SilentlyContinue |
   Sort-Object FullName -Descending | Select-Object -First 1
 if (!$rc) { throw 'Windows SDK resource compiler (rc.exe) was not found.' }
