@@ -1,9 +1,6 @@
-param([string]$NsisRoot)
 $ErrorActionPreference = 'Stop'
 
 $repo = Split-Path -Parent $PSScriptRoot
-if ([string]::IsNullOrWhiteSpace($NsisRoot)) { $NsisRoot = "${env:ProgramFiles(x86)}\NSIS" }
-$include = Join-Path $nsisRoot 'Contrib\UIs'
 $source = Join-Path $repo 'desktop\FullWidthHeader.rc'
 $outputDir = Join-Path $repo 'artifacts\installer-ui'
 $resource = Join-Path $outputDir 'FullWidthHeader.res'
@@ -11,7 +8,6 @@ $output = Join-Path $outputDir 'FullWidthHeader.dll'
 $sdkInclude = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include\*" -Directory -ErrorAction SilentlyContinue |
   Sort-Object FullName -Descending | Select-Object -First 1
 
-if (!(Test-Path (Join-Path $include 'resource.h'))) { throw "NSIS UI headers not found at $include" }
 if (!$sdkInclude) { throw 'Windows SDK headers were not found.' }
 $rc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\rc.exe" -ErrorAction SilentlyContinue |
   Sort-Object FullName -Descending | Select-Object -First 1
@@ -23,7 +19,7 @@ if (!$link) { throw 'Visual Studio resource linker (link.exe) was not found.' }
 New-Item -ItemType Directory -Force $outputDir | Out-Null
 Remove-Item $resource,$output -Force -ErrorAction SilentlyContinue
 $rcArgs = @('/nologo')
-foreach ($dir in @($include, (Join-Path $sdkInclude.FullName 'um'), (Join-Path $sdkInclude.FullName 'shared'),
+foreach ($dir in @((Join-Path $repo 'desktop'), (Join-Path $sdkInclude.FullName 'um'), (Join-Path $sdkInclude.FullName 'shared'),
     (Join-Path $sdkInclude.FullName 'winrt'), (Join-Path $sdkInclude.FullName 'ucrt'))) {
   if (Test-Path $dir) { $rcArgs += @('/i', $dir) }
 }

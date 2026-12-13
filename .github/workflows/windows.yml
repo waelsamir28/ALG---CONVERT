@@ -86,7 +86,7 @@ jobs:
               if ($LASTEXITCODE -ne 0 -or !(Test-Path $nsis)) { throw 'NSIS installation failed.' }
             }
             Write-Host "Using NSIS at $nsis"
-            & .\scripts\build-installer-ui.ps1 -NsisRoot (Split-Path -Parent $nsis)
+            & .\scripts\build-installer-ui.ps1
             Copy-Item README.md artifacts/win-x64/README.md
             node scripts/uninstall.mjs
             if ($LASTEXITCODE -ne 0) { throw 'Uninstall file list generation failed.' }

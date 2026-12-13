@@ -1,6 +1,6 @@
 // Adapted from the NSIS Modern UI 2 modern_headerbmpr.rc layout.
 // The bitmap control spans the entire header; the page labels are layered above it.
-#include "resource.h"
+#include "nsis-resource.h"
 
 LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 

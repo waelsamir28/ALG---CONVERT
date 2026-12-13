@@ -1,0 +1,12 @@
+#ifndef ALG_CONVERT_NSIS_RESOURCE_H
+#define ALG_CONVERT_NSIS_RESOURCE_H
+
+#include <windows.h>
+
+#define IDD_INST 105
+#define IDC_CHILDRECT 1018
+#define IDC_VERSTR 1028
+#define IDC_LICENSEAGREE 1034
+#define IDC_LICENSEDISAGREE 1035
+
+#endif
