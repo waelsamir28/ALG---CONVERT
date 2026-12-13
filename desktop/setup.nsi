@@ -6,7 +6,7 @@ OutFile "..\artifacts\ALG-CONVERT-Setup-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\ALG-CONVERT"
 ShowInstDetails show
 ShowUninstDetails show
-!define Version "2.0.0"
+!define Version "2.0.1"
 BrandingText "ALG-CONVERT ${Version}"
 VIProductVersion "${Version}.0"
 VIAddVersionKey "ProductName" "ALG-CONVERT"
@@ -15,19 +15,26 @@ VIAddVersionKey "ProductVersion" "${Version}"
 VIAddVersionKey "FileVersion" "${Version}"
 VIAddVersionKey "CompanyName" "م/ وائل الجمال"
 VIAddVersionKey "LegalCopyright" "© وائل الجمال"
+!define MUI_UI_HEADERIMAGE "..\artifacts\installer-ui\FullWidthHeader.dll"
+!define MUI_UI_HEADERIMAGE_RIGHT "..\artifacts\installer-ui\FullWidthHeader.dll"
+!define MUI_HEADER_TRANSPARENT_TEXT
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !define MUI_ICON "App.ico"
 !define MUI_UNICON "App.ico"
 !define MUI_HEADERIMAGE
 !define MUI_HEADERIMAGE_BITMAP "Header.bmp"
+!define MUI_HEADERIMAGE_BITMAP_RTL "HeaderRTL.bmp"
+!define MUI_HEADERIMAGE_BITMAP_STRETCH "FitControl"
 !define MUI_HEADERIMAGE_UNBITMAP "Header.bmp"
+!define MUI_HEADERIMAGE_UNBITMAP_RTL "HeaderRTL.bmp"
 !define MUI_HEADERIMAGE_RIGHT
 !define MUI_WELCOMEFINISHPAGE_BITMAP "Welcome.bmp"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\alg-convert.exe"
 !define UninstallKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\ALG-CONVERT"
 !define Verb "Software\Classes\*\shell\ALG-CONVERT"
 
+!define MUI_WELCOMEPAGE_TEXT "$(MUI_TEXT_WELCOME_INFO_TEXT)$\r$\n$\r$\n$(ALG_WELCOME_HINT)"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
@@ -35,6 +42,8 @@ VIAddVersionKey "LegalCopyright" "© وائل الجمال"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Arabic"
 !insertmacro MUI_LANGUAGE "English"
+LangString ALG_WELCOME_HINT ${LANG_ARABIC} "اسحب ملفًا من مستكشف الملفات مع الضغط على Ctrl لإظهار الدائرة."
+LangString ALG_WELCOME_HINT ${LANG_ENGLISH} "Hold Ctrl while dragging a file in File Explorer to show the radial menu."
 
 Section "ALG-CONVERT"
   SetShellVarContext current

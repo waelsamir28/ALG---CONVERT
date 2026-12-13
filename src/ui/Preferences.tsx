@@ -3,7 +3,7 @@ import { ArrowLeft, Check, ChevronLeft, Download, FileCog, FolderOpen, Layers, L
 import { defaults, message, standard, uid, type Preset, type Settings } from '../lib/model'
 import { audioTargets, imageTargets, outputChoices, videoTargets } from '../lib/formats'
 import { desktop, rpc, send } from '../lib/native'
-import { latestRelease } from '../lib/update'
+import { APP_VERSION, latestRelease } from '../lib/update'
 import { db } from '../lib/storage'
 import { Checkbox, Empty, IconButton, Modal, Select, Switch } from './Common'
 import { FileGlyph, RingIcon } from './Icons'
@@ -97,11 +97,6 @@ function UpdateSettings({value,change}: {value:Settings; change:(settings:Settin
     } catch(error) {if(!signal?.aborted)setStatus(message(error))}
     finally {if(!signal?.aborted)setChecking(false)}
   }
-  useEffect(()=>{
-    if(!value.autoUpdate)return
-    const controller=new AbortController();void check(controller.signal)
-    return ()=>controller.abort()
-  },[value.autoUpdate])
   function releases() {
     const url='https://github.com/waelsamir28/ALG---CONVERT/releases'
     if(desktop)send('openReleases')
@@ -110,10 +105,10 @@ function UpdateSettings({value,change}: {value:Settings; change:(settings:Settin
   return <div>
     <h2>التحديثات</h2>
     <div className="surface settings-list">
-      <SettingRow title="التحقق عند فتح صفحة الإعدادات" info="يفحص رقم الإصدار فقط؛ لا ينزّل البرنامج ولا يثبّته تلقائيًا.">
-        <Switch checked={value.autoUpdate} label="التحقق من الإصدارات الجديدة" onChange={autoUpdate=>change({...value,autoUpdate})}/>
+      <SettingRow title="التحقق عند بدء التشغيل" info="يعرض تنبيهًا ورابط الإصدار الرسمي فقط؛ لا ينزّل البرنامج ولا يثبّته تلقائيًا.">
+        <Switch checked={value.autoUpdate} label="التحقق من إصدار أحدث عند بدء التشغيل" onChange={autoUpdate=>change({...value,autoUpdate})}/>
       </SettingRow>
-      <div className="setting-row"><span>{status || 'الإصدار الحالي 2.0.0'}</span>
+      <div className="setting-row"><span>{status || `الإصدار الحالي ${APP_VERSION}`}</span>
         <div className="flex items-center gap-2">
           <button className="secondary" disabled={checking} onClick={()=>void check()}>{checking?'جارٍ الفحص…':'تحقق الآن'}</button>
           <button className="text-link" onClick={releases}>الإصدارات</button>

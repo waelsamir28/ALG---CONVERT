@@ -10,25 +10,39 @@ export async function checkWheel(page) {
   const path = () => face.locator('.sector-target').first().getAttribute('d')
   const animation = selector => editor.locator(selector).first().evaluate(el => getComputedStyle(el).animationName)
 
-  // A saved 1.0 preferences object should keep its other settings on upgrade.
+  // Migrate an untouched previous default wheel, preserving its surrounding settings.
+  const previousDefaultWheel = {theme:'ocean',shape:'ring',size:360,thickness:25,gap:5,rounding:32,bend:0,angle:0,
+    entrance:'spin',effect:'orbit',easing:'smooth',duration:400,speed:1,hover:true}
+  await page.evaluate(wheel => {
+    const value = JSON.parse(localStorage.getItem('alg.preferences'))
+    localStorage.setItem('alg.preferences',JSON.stringify({...value,concurrency:2,wheel}))
+  }, previousDefaultWheel)
+  await page.reload()
+  await page.waitForFunction(() => {
+    const value = JSON.parse(localStorage.getItem('alg.preferences'))
+    return value?.wheel?.theme === 'colorful' && value?.wheel?.shape === 'petals'
+  })
+  // Older settings without a wheel also receive the new design without losing other preferences.
   await page.evaluate(() => {
     const value = JSON.parse(localStorage.getItem('alg.preferences'))
     delete value.wheel
-    localStorage.setItem('alg.preferences',JSON.stringify({...value,concurrency:2}))
+    localStorage.setItem('alg.preferences',JSON.stringify(value))
   })
   await page.reload()
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('alg.preferences'))?.wheel?.theme === 'colorful')
   await button('تخصيص الدائرة',page).click()
   const original = await stored()
   assert.equal(original.concurrency,2)
-  assert.equal(original.wheel.theme,'ocean')
+  assert.equal(original.wheel.theme,'colorful')
+  assert.equal(original.wheel.shape,'petals')
   const themes = editor.locator('.dial-themes button')
-  assert.equal(await themes.count(),5)
+  assert.equal(await themes.count(),6)
   const colors = new Set()
   for (const theme of await themes.all()) {
     await theme.click()
     colors.add(await face.locator('stop').first().getAttribute('stop-color'))
   }
-  assert.equal(colors.size,5)
+  assert.equal(colors.size,6)
   const layouts = new Set()
   for (const name of ['مربعات','حلقة','بتلات']) {
     await click(name); layouts.add(await path())
@@ -91,5 +105,5 @@ export async function checkWheel(page) {
   await page.setViewportSize({width:1350,height:820})
   await button('الرئيسية',page).click()
   assert.deepEqual(await stored(),after)
-  console.log('Passed: 5 wheel themes, 3 layouts, curvature, animations, desktop/mobile preview, migration, persistence and cancellation.')
+  console.log('Passed: 6 wheel themes, 3 layouts, curvature, animations, desktop/mobile preview, migration, persistence and cancellation.')
 }

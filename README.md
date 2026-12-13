@@ -4,7 +4,7 @@
 
 ## إضافات الإصدار 2.0
 
-هذه ميزات إصدار ALG-CONVERT 2.0.0؛ توضّح البنود حدود التنفيذ والتحويل ولا تعني اختبار كل امتداد أو زوج تحويل. أدوات الصور ونماذجها تعمل محليًا دون تنزيل النموذج وقت التشغيل: إزالة خلفية دلالية بنموذج U²-Netp، وتحسين ×2/×4 بنموذج Real-ESRGAN، ومعاينة فعلية قبل/بعد وضبط حجم JPG/WebP. تُضمَّن أوزان النماذج والمحركات الإضافية محليًا في Windows (`public/engines` نحو 114 MB بعد `prepare`) ولا تُرفع إلى Git.
+هذه ميزات إصدار ALG-CONVERT 2.0.1؛ توضّح البنود حدود التنفيذ والتحويل ولا تعني اختبار كل امتداد أو زوج تحويل. أدوات الصور ونماذجها تعمل محليًا دون تنزيل النموذج وقت التشغيل: إزالة خلفية دلالية بنموذج U²-Netp، وتحسين ×2/×4 بنموذج Real-ESRGAN، ومعاينة فعلية قبل/بعد وضبط حجم JPG/WebP. تُضمَّن أوزان النماذج والمحركات الإضافية محليًا في Windows (`public/engines` نحو 114 MB بعد `prepare`) ولا تُرفع إلى Git.
 
 - تحويل PDF إلى DOCX بوضع نص وجداول قابلة للتحرير مع تضمين الصور المستخرجة، أو وضع بصري يضمّن صورة الصفحة كاملة، أو نص فقط. التخمين من إحداثيات PDF قد لا يعيد تخطيط الجداول والأعمدة المعقدة؛ الصفحات المصورة لا تُحوّل تلقائيًا إلى نص، فاستخدم OCR.
 - حجم مستهدف للصور وبعض صيغ الصوت والفيديو. JPG/WebP يبحثان عن أعلى جودة ضمن الحد؛ الوسائط تقدّر معدل البت من المدة. حجم الملف الفعلي تقريبي ويتأثر بالمحتوى والحاوية، ولا نقصّ المقطع سرًا للوصول إليه.
@@ -24,17 +24,45 @@
 
 نزّل [أحدث إصدار](https://github.com/waelsamir28/ALG---CONVERT/releases/latest): شغّل `ALG-CONVERT-Setup-x64.exe` للتثبيت للمستخدم الحالي، أو فك `ALG-CONVERT-Portable-x64.zip` بالكامل وشغّل `alg-convert.exe`. يظهر شعار محول الملفات في واجهة البرنامج وأيقونات التطبيق والمثبت والاختصارات، وفي ترويسة ولوحة الترحيب والإنهاء داخل معالج التثبيت. الحزمة تستهدف Windows 10/11 بمعمارية x64، وتحتوي على ‎.NET 8. يلزم وجود Microsoft Edge WebView2 Runtime في النظام. لا يلزم Microsoft Office. النسخة المحمولة لا تسجّل أي ملحق في Explorer لمجرد تشغيلها.
 
+يستخدم المثبّت ترويسة رسومية جديدة تمتد بعرض نافذة التثبيت كاملة، مع نسخة معكوسة للعربية حتى تبقى مساحة عنوان الصفحة واضحة. تعرض شاشة الترحيب أيضًا تلميحًا قصيرًا: اضغط `Ctrl` أثناء سحب ملف من مستكشف الملفات لإظهار الدائرة. **English:** The redesigned installer header spans the full wizard width and has a mirrored RTL version that keeps the page title readable. The welcome page also explains: hold `Ctrl` while dragging a file in File Explorer to show the radial menu.
+
 1. استخدم «اختيار الملفات» أو السهم لاختيار مجلد أو رابط. حدّد الصيغ وخيارات التحويل، ثم ابدأ المعالجة. يمكن اختيار صيغة مشتركة لمجموعة متوافقة. الخطأ في ملف مستقل لا يلغي بقية التحويلات.
-2. أثناء تشغيل التطبيق اسحب ملفات من Explorer مع الضغط على `Ctrl`. أفلتها على الصيغة المطلوبة أو استخدم `Tab` للأدوات السريعة. يمكن تغيير المفتاح إلى `Alt` أو `Shift` وتثبيت ثلاثة قوالب. إغلاق النافذة يترك التطبيق في شريط النظام افتراضيًا. لإنهائه اختر «خروج» من أيقونته.
+2. **لإظهار دائرة التحويل في Windows:** شغّل التطبيق واتركه مفتوحًا أو في شريط النظام. من Explorer ابدأ سحب ملف، واضغط باستمرار على `Ctrl` أثناء تحريكه؛ تظهر الدائرة حول المؤشر. أبقِ زر الفأرة مضغوطًا وأفلت الملف فوق صيغة الإخراج المطلوبة. اضغط `Tab` أثناء السحب للتبديل إلى الأدوات، أو `Esc` للإلغاء. يمكن تغيير الاختصار إلى `Alt` أو `Shift` من «الإعدادات» ← «مفتاح الاختصار»، والتأكد من تفعيل «القائمة الدائرية». زر «تجربة الدائرة» يعرض معاينة دون تحويل ملف. إغلاق النافذة يترك التطبيق في شريط النظام افتراضيًا؛ لإنهائه اختر «خروج» من أيقونته.
 3. الحفظ في Windows بجانب المصدر أو في مجلد الإعدادات. يضاف رقم عند تكرار الاسم. لا يحل الناتج محل الأصل إلا إذا تم تفعيل الاستبدال وتطابق المسار والامتداد ولم يتغير المصدر. الكتابة إلى ملف مؤقت تسبق استبدال الأصل. لا يُحذف المصدر عند التحويل إلى امتداد آخر.
 4. لمراقبة مجلد، اختر مجلدًا مخصصًا وصيغة إخراج. المراقبة غير متداخلة وتشمل الملفات الجديدة فقط. بعد نجاح الكتابة في `Converted` ينقل البرنامج المصدر إلى `Archive`. لا تستخدم مجلدًا يحوي أصولًا غير منسوخة احتياطيًا قبل تجربة الإعداد على عينات. إيقاف المراقبة لا يمس الملفات.
 5. الإعدادات والسجل ومحركات Windows الإضافية تخص المستخدم وتُحفظ في `%LOCALAPPDATA%\ALG-CONVERT`. يمسح أمر «مسح السجل» السجلات ولا يزيل النتائج المحفوظة خارج التطبيق. يبدأ السجل فارغًا ويعرض التحويلات الناجحة الفعلية فقط عند تفعيل حفظ السجل.
+
+**English — Show the radial conversion menu in Windows:** Keep ALG-CONVERT running (it can stay in the system tray). In File Explorer, start dragging a file and hold `Ctrl` while moving it; the wheel appears around the pointer. Keep the mouse button held and drop the file on the desired output format. Press `Tab` to switch to tools or `Esc` to cancel. You can change the shortcut to `Alt` or `Shift` in Settings and make sure the radial menu is enabled. “Try the wheel” only previews the menu. Closing the window leaves the app in the tray by default; choose “Exit” from its tray icon to quit.
+
+## التحقق من التنزيل والتحديث | Download integrity and updates
+
+عند إرفاق `SHA256SUMS.txt` بصفحة الإصدار، نزّله مع المثبّت أو النسخة المحمولة. في PowerShell، افتح المجلد الذي يحتوي على الملفات وشغّل:
+
+```powershell
+$expected = @{}
+Get-Content .\SHA256SUMS.txt | ForEach-Object {
+  if ($_ -match '^([0-9a-fA-F]{64})\s+\*?(.+)$') { $expected[$Matches[2].Trim()] = $Matches[1].ToLowerInvariant() }
+}
+foreach ($name in 'ALG-CONVERT-Setup-x64.exe','ALG-CONVERT-Portable-x64.zip') {
+  $actual = (Get-FileHash ".\$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+  if ($actual -ne $expected[$name]) { throw "فشل التحقق من سلامة $name" }
+  Write-Host "OK: $name"
+}
+```
+
+إذا لم يظهر `OK` لكلا الملفين، لا تشغّل الملف وأعِد تنزيله من صفحة Releases الرسمية. **English:** Download `SHA256SUMS.txt` beside the package and run the same PowerShell snippet in that folder; it checks both the installer and portable ZIP before use.
+
+قد لا يتضمن الإصدار المنشور قبل إضافة سير العمل ملف البصمات. بعد دمج سير العمل على الفرع الافتراضي، شغّل `Add release checksums` من GitHub Actions واختر وسم الإصدار لإرفاقه. **English:** Previously published releases may lack a checksum file. Once this workflow is on the default branch, run `Add release checksums` in GitHub Actions and enter the release tag to attach one.
+
+في «الإعدادات» ← «التحديثات»، فعّل «التحقق عند بدء التشغيل» للحصول على تنبيه عند توفر إصدار أحدث. الفحص اختياري، ويعرض صفحة GitHub الرسمية فقط؛ لا ينزّل البرنامج ولا يثبّته تلقائيًا. **English:** Optional startup checks only notify you and open the official release page; they never install an update silently.
+
+يوقّع سير عمل Windows الملفات فقط عند توفير شهادة Authenticode موثوقة في أسرار GitHub `WINDOWS_PFX_BASE64` و`WINDOWS_PFX_PASSWORD`. بدون الشهادة تكون الحزمة غير موقّعة وقد يعرض Windows تحذير SmartScreen. **English:** A trusted code-signing certificate is required for a trusted signature; never commit the PFX or its password to the repository.
 
 ## تخصيص القائمة الدائرية
 
 افتح «تخصيص الدائرة» أسفل اختيار الملفات، أو «الإعدادات» ثم «تخصيص القائمة الدائرية». يمكنك أيضًا فتح المحرر من رمز الألوان في تجربة الدائرة.
 
-1. اختر واحدًا من خمسة ثيمات: المحيط، الشفق، الزمرد، الغروب، الليل. اختيار الألوان مستقل عن شكل الدائرة وحركة قطاعاتها.
+1. اختر واحدًا من ستة ثيمات: ألوان لطيفة، المحيط، الشفق، الزمرد، الغروب، الليل. يبدأ التطبيق افتراضيًا بتصميم بتلات ملوّنة بفواصل مستديرة؛ اختيار الألوان مستقل عن شكل الدائرة وحركة قطاعاتها.
 2. في «الشكل والانحناءات» اختر حلقة أو بتلات أو مربعات. اضبط القطر والسماكة واستدارة الزوايا والفواصل وزاوية البداية، ثم انحناء القطاعات أو ميل المربعات. تتكيّف المعاينة مع المساحة المتاحة، ويُطبق الحجم المختار على الدائرة الفعلية ضمن حدود الشاشة.
 3. في «الحركة والسرعة» حدّد حركة الظهور ومدتها ومنحنى تسارعها. اختر مدارًا ضوئيًا أو نبضًا أو موجة أثناء التحويل، واضبط السرعة وحركة المرور بالمؤشر. يمكن إلغاء كل حركة، ويُحترم إعداد تقليل الحركة في النظام.
 4. اضغط «إعادة الظهور» أو «تجربة العمل» أو أحد القطاعات لمشاهدة محاكاة محلية لا تمس ملفاتك. يبدّل زر الوسط بين الأدوات والصيغ. أثناء التحويل الفعلي يتبع المؤشر تقدّم المعالجة لا مؤقت المعاينة.

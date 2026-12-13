@@ -1,4 +1,5 @@
 export const themes = {
+  colorful: { name: 'ألوان لطيفة', accent: '#6248c8', colors: ['#087f7d', '#176bb6', '#6242b1', '#b53a60', '#117953', '#985906', '#2059a3', '#ab2f6d'] },
   ocean: { name: 'المحيط', accent: '#2361e8', colors: ['#2486f8', '#3e64ef', '#584ee6', '#385de7', '#226fec', '#107fd7', '#0496c9', '#0d8ceb'] },
   aurora: { name: 'الشفق', accent: '#8d40de', colors: ['#8855f2', '#7242df', '#8c33cf', '#be30bb', '#e03287', '#d135a4', '#be49cd', '#9b52ed'] },
   jade: { name: 'الزمرد', accent: '#058269', colors: ['#04a87a', '#099b67', '#008361', '#00786d', '#007f87', '#008ea0', '#00a09e', '#06a98d'] },
@@ -26,6 +27,10 @@ export type WheelStyle = Record<WheelMetric, number> & {
   effect: keyof typeof effects; easing: keyof typeof easing; hover: boolean
 }
 export const wheelDefaults: WheelStyle = {
+  theme: 'colorful', shape: 'petals', size: 360, thickness: 25, gap: 7, rounding: 64, bend: 0, angle: 0,
+  entrance: 'spin', effect: 'orbit', easing: 'smooth', duration: 400, speed: 1, hover: true,
+}
+const previousWheelDefaults: WheelStyle = {
   theme: 'ocean', shape: 'ring', size: 360, thickness: 25, gap: 5, rounding: 32, bend: 0, angle: 0,
   entrance: 'spin', effect: 'orbit', easing: 'smooth', duration: 400, speed: 1, hover: true,
 }
@@ -33,6 +38,10 @@ export const themeKeys = Object.keys(themes) as WheelStyle['theme'][]
 export function wheelPreferences(saved?: Partial<WheelStyle>): WheelStyle {
   const style = {...wheelDefaults}
   if (!saved) return style
+  // Upgrade an untouched default wheel to the newly selected colorful petal design,
+  // while keeping every preference that the user has customized.
+  const keys = Object.keys(previousWheelDefaults) as (keyof WheelStyle)[]
+  if (keys.every(key => saved[key] === previousWheelDefaults[key])) return style
   const pick = <T extends string>(key: T | undefined, values: Record<T,unknown>, fallback: T) =>
     key && Object.prototype.hasOwnProperty.call(values,key) ? key : fallback
   style.theme = pick(saved.theme, themes, style.theme)

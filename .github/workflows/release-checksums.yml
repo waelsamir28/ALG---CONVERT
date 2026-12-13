@@ -1,0 +1,46 @@
+name: Add release checksums
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published release tag to add SHA-256 checksums for
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  checksums:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Read published asset digests and create SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+(\.[0-9]+){1,2}$ ]]; then
+            echo 'Release tag must match vMAJOR.MINOR.PATCH, for example v2.0.1.'
+            exit 1
+          fi
+          mkdir -p release-assets
+          gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" \
+            --jq '[.assets[] | select(.name == "ALG-CONVERT-Setup-x64.exe" or .name == "ALG-CONVERT-Portable-x64.zip") | {name, digest}]' \
+            > "$RUNNER_TEMP/release-assets.json"
+          jq -e 'length == 2 and all(.[]; (.digest | type) == "string" and (.digest | startswith("sha256:")))' \
+            "$RUNNER_TEMP/release-assets.json" >/dev/null
+          jq -r 'sort_by(.name)[] | "\(.digest | sub("^sha256:"; ""))  \(.name)"' \
+            "$RUNNER_TEMP/release-assets.json" > release-assets/SHA256SUMS.txt
+          cat release-assets/SHA256SUMS.txt
+      - name: Attach SHA256SUMS.txt to the GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.release_tag }}
+          files: release-assets/SHA256SUMS.txt
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          token: ${{ github.token }}

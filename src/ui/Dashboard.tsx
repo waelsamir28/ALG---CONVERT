@@ -6,6 +6,7 @@ import { groupTitles, groups } from '../lib/formats'
 import { FolderArt, Logo, RingIcon, ToolIcon } from './Icons'
 import { ThemeMark } from './WheelFace'
 import { IconButton, Empty, Modal } from './Common'
+import { APP_VERSION } from '../lib/update'
 
 export const pages = {
   home: ['الرئيسية', House], presets: ['القوالب الجاهزة', Layers], watch: ['المجلدات المراقبة', FolderSync],
@@ -50,7 +51,7 @@ export function Footer({support, busy, history}: {support: () => void; busy: boo
     <div className="flex items-center gap-2 privacy"><ShieldCheck size={18}/>جميع الملفات تُعالج محليًا على جهازك</div>
     {busy && <button className="text-link working-link" onClick={history}><Clock3 size={16}/>جارٍ التحويل</button>}
     <div className="flex items-center gap-4"><button className="support-link" onClick={support}><Headset size={17}/>الدعم الفني</button>
-      <i className="divider"/><span className="version latin" dir="ltr">v2.0.0</span></div>
+      <i className="divider"/><span className="version latin" dir="ltr">v{APP_VERSION}</span></div>
   </div></footer>
 }
 
@@ -97,7 +98,7 @@ export function Dashboard({ choose, showLink, selectTool, showAll, settings, rad
       </div>
       <div className="radial-shortcuts">
         <button className="radial-tip" onClick={radial} title="تجربة القائمة الدائرية">
-          {settings.radial ? <><span className="desktop-tip">اضغط</span><kbd>{settings.shortcut}</kbd><span className="desktop-tip">أثناء السحب لإظهار القائمة الدائرية</span><span className="phone-tip">تجربة الدائرة</span></> : 'تجربة القائمة الدائرية'}
+          {settings.radial ? <><span className="desktop-tip">اسحب ملفًا من Explorer مع الاستمرار على</span><kbd>{settings.shortcut}</kbd><span className="desktop-tip">لإظهار الدائرة</span><span className="phone-tip">تجربة الدائرة</span></> : 'تجربة القائمة الدائرية'}
         </button>
         <button className="edit-wheel-link" onClick={customize} title="تخصيص القائمة الدائرية"><ThemeMark size={19} theme={settings.wheel.theme} appearance={settings.wheel}/>تخصيص الدائرة</button>
       </div>
@@ -142,11 +143,11 @@ export function FormatsModal({close}: {close: () => void}) {
 export function Help({ close, support, radial, shortcut }: { close: () => void; support: boolean; radial: () => void; shortcut: string }) {
   const [copied, setCopied] = useState(false)
   return <Modal title={support ? 'الدعم الفني' : 'المساعدة'} small onClose={close}>
-    <div className="help-logo"><Logo/><span className="muted latin" dir="ltr">v2.0.0</span></div>
+    <div className="help-logo"><Logo/><span className="muted latin" dir="ltr">v{APP_VERSION}</span></div>
     {!support && <div className="info-list">
       <div><UploadCloud/><p>اختر الملفات أو أسقطها في النافذة، ثم حدّد الصيغة واضغط «بدء التحويل».</p></div>
       <div><Settings2/><p>اضبط الجودة والأبعاد قبل التحويل، أو احفظ إعداداتك في قالب.</p></div>
-      <div><RingIcon/><p>أثناء السحب، اضغط <kbd>{shortcut}</kbd> لاختيار الصيغة مباشرة و<kbd>Tab</kbd> لعرض الأدوات.
+      <div><RingIcon/><p>في Windows ابدأ سحب الملف من مستكشف الملفات مع الاستمرار على <kbd>{shortcut}</kbd>؛ ستظهر الدائرة عند المؤشر. أفلت الملف فوق الصيغة المطلوبة، واستخدم <kbd>Tab</kbd> للتبديل إلى الأدوات.
         <button onClick={radial} className="text-link mt-2">جرّب القائمة الدائرية<ArrowUpLeft size={16}/></button></p></div>
     </div>}
     <div className="contact"><Headset/><div><small>المطور والدعم الفني</small><h3>م/ وائل الجمال</h3></div>
