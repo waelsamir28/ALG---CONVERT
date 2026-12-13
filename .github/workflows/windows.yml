@@ -78,16 +78,29 @@ jobs:
           } finally { Remove-Item $pfx -Force -ErrorAction SilentlyContinue }
       - name: Generate setup and portable package
         run: |
-          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
-          if (!(Test-Path $nsis)) { choco install nsis -y --no-progress }
-          & .\scripts\build-installer-ui.ps1 -NsisRoot (Split-Path -Parent $nsis)
-          if ($LASTEXITCODE) { throw 'Full-width installer header build failed' }
-          Copy-Item README.md artifacts/win-x64/README.md
-          node scripts/uninstall.mjs
-          if ($LASTEXITCODE) { throw 'Uninstall file list generation failed' }
-          & $nsis /V2 /INPUTCHARSET UTF8 desktop/setup.nsi
-          if ($LASTEXITCODE) { throw 'NSIS build failed' }
-          Compress-Archive -Path artifacts/win-x64/* -DestinationPath artifacts/ALG-CONVERT-Portable-x64.zip
+          $ErrorActionPreference = 'Stop'
+          try {
+            $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+            if (!(Test-Path $nsis)) {
+              choco install nsis -y --no-progress
+              if ($LASTEXITCODE -ne 0 -or !(Test-Path $nsis)) { throw 'NSIS installation failed.' }
+            }
+            Write-Host "Using NSIS at $nsis"
+            & .\scripts\build-installer-ui.ps1 -NsisRoot (Split-Path -Parent $nsis)
+            Copy-Item README.md artifacts/win-x64/README.md
+            node scripts/uninstall.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Uninstall file list generation failed.' }
+            $nsisOutput = & $nsis /V2 /INPUTCHARSET UTF8 desktop/setup.nsi 2>&1
+            $nsisExitCode = $LASTEXITCODE
+            $nsisOutput | ForEach-Object { Write-Host $_ }
+            if ($nsisExitCode -ne 0) { throw "NSIS build failed ($nsisExitCode): $($nsisOutput -join ' | ')" }
+            Compress-Archive -Path artifacts/win-x64/* -DestinationPath artifacts/ALG-CONVERT-Portable-x64.zip
+          } catch {
+            $message = $_.Exception.Message -replace '[\r\n]+', ' '
+            Write-Host "::error title=Windows packaging::$message"
+            Write-Host $_.ScriptStackTrace
+            throw
+          }
       - name: Sign installer when a certificate is configured
         if: github.event_name != 'pull_request'
         env:
