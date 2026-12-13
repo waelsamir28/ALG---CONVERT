@@ -34,6 +34,7 @@
     "libheif-js": "^1.23.7",
     "libraw-wasm": "^1.6.0",
     "lucide-react": "^1.90.0",
+    "marked": "18.4.1",
     "onnxruntime-web": "1.31.1",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^4.10.38",

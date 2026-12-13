@@ -16,6 +16,21 @@ function parseXML(text: string) {
   const doc = new DOMParser().parseFromString(text, 'application/xml')
   return Array.from(doc.getElementsByTagNameNS('*','p')).map(p => p.textContent).join('\n')
 }
+const htmlEscape = (text: string) => text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')
+async function markdownHtml(source: string) {
+  const {marked, Renderer} = await load<typeof import('marked')>('marked.js')
+  const renderer = new Renderer()
+  renderer.html = ({text}) => htmlEscape(text)
+  renderer.image = ({text}) => htmlEscape(text || 'صورة Markdown')
+  renderer.link = ({href, title, text}) => {
+    const safe = /^(?:https?:|mailto:|#|\.\.?\/)/i.test(href)
+    if (!safe) return text
+    const caption = title ? ` title="${htmlEscape(title)}"` : ''
+    return `<a href="${htmlEscape(href)}"${caption} rel="noopener noreferrer">${text}</a>`
+  }
+  const body = await marked.parse(source, {gfm:true, breaks:false, async:false, renderer})
+  return `<!doctype html><html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Markdown</title></head><body>${body}</body></html>`
+}
 async function ebook(file: File, ext: string) {
   if (ext === 'mobi' || ext === 'azw3') {
     const parser = await load<typeof import('@lingo-reader/mobi-parser')>('mobi.js')
@@ -70,6 +85,12 @@ async function table(file: File, ext: string, to: string, signal?: AbortSignal) 
 export async function convertDocument(file: File, to: string, range: string, progress: Progress, signal?: AbortSignal) {
   const ext = extension(file.name)
   if (sheets.includes(ext) || (ext === 'json' && ['xlsx','csv'].includes(to))) return table(file, ext, to, signal)
+  if (ext === 'md' && to === 'html') {
+    signal?.throwIfAborted()
+    const output = await markdownHtml(await file.text())
+    signal?.throwIfAborted()
+    return new Blob([output], {type:'text/html;charset=utf-8'})
+  }
   let text: string
   if (ext === 'pdf') text = await readPDF(file, range, progress, signal)
   else if (['docx','pptx','odt','odp','epub','mobi','azw3'].includes(ext)) text = await ebook(file, ext)

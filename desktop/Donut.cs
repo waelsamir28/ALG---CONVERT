@@ -9,7 +9,8 @@ using Forms = System.Windows.Forms;
 namespace AlgConvert;
 
 internal record Choice(string Label, string? Target = null, string Tool = "convert", string? Preset = null);
-internal record Pin(string Id, string Title, string Target);
+internal record Pin(string Id, string Title, string Target, string Tool = "convert", string InputGroup = "");
+internal record WheelProfile(string Id, string Name, string[] Groups, string[] FormatOrder, string[] Actions, bool Enabled);
 
 // A non-activating WPF OLE drop target. It stays transparent until Windows offers actual drag data.
 internal sealed class Donut : Window, IDisposable
@@ -24,6 +25,8 @@ internal sealed class Donut : Window, IDisposable
     readonly Action<string[],Choice?> open;
     readonly Action<string,Choice?> link;
     Dictionary<string,string[]> formats = new(), actions = new();
+    Dictionary<string,string> formatGroups = new();
+    WheelProfile[] profiles = [];
     Pin[] pins = [];
     Choice[] sectors = [];
     string[] files = [];
@@ -53,6 +56,10 @@ internal sealed class Donut : Window, IDisposable
         shortcut = prefs.Text("shortcut") switch {"Alt"=>Alt,"Shift"=>Shift,_=>Ctrl};
         formats = data.GetProperty("formats").Deserialize<Dictionary<string,string[]>>()!;
         actions = data.GetProperty("actions").Deserialize<Dictionary<string,string[]>>()!;
+        if (data.TryGetProperty("formatGroups",out var groupData)) formatGroups = groupData.Deserialize<Dictionary<string,string>>(Util.Json) ?? new();
+        if (data.TryGetProperty("settings",out var settingsData) && settingsData.TryGetProperty("wheelProfiles",out var profileData))
+            profiles = profileData.Deserialize<WheelProfile[]>(Util.Json) ?? [];
+        else profiles = [];
         pins = data.GetProperty("presets").Deserialize<Pin[]>(Util.Json)!;
         design = new WheelDesign(data);
         Width = Height = Math.Clamp(design.Style.Size,280,440);
@@ -139,16 +146,31 @@ internal sealed class Donut : Window, IDisposable
         }
         Dismiss(); blocked = true;
     }
+    static string[] Prioritize(string[] items,string[] order)
+    {
+        var ranking = order.Select((value,index) => (value,index)).GroupBy(x => x.value,StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key,group => group.First().index,StringComparer.OrdinalIgnoreCase);
+        return items.OrderBy(value => ranking.GetValueOrDefault(value,int.MaxValue)).ToArray();
+    }
+    WheelProfile? Profile()
+    {
+        if (profiles.Length == 0) return null;
+        var kinds = types.Select(ext => formatGroups.GetValueOrDefault(ext,"other")).Distinct().ToArray();
+        return profiles.FirstOrDefault(p => p.Enabled && kinds.Length > 0 && kinds.All(kind => p.Groups.Contains(kind,StringComparer.OrdinalIgnoreCase)))
+            ?? profiles.FirstOrDefault(p => p.Enabled);
+    }
     void LayoutWheel()
     {
         string[] Common(Dictionary<string,string[]> entries) => types.Length == 0 ? [] :
             entries.GetValueOrDefault(types[0],[]).Where(t => types.All(ext => entries.GetValueOrDefault(ext,[]).Contains(t))).ToArray();
-        var compatible = Common(formats);
-        var pinned = pins.Where(p => compatible.Contains(p.Target)).Take(3).ToArray();
+        var profile = Profile();
+        var compatible = Prioritize(Common(formats),profile?.FormatOrder ?? []);
+        var pinned = pins.Where(p => compatible.Contains(p.Target) && (string.IsNullOrEmpty(p.InputGroup) || types.All(ext => formatGroups.GetValueOrDefault(ext) == p.InputGroup))).Take(3).ToArray();
+        var quickActions = Prioritize(Common(actions),profile?.Actions.Select(action => action.ToLowerInvariant()).ToArray() ?? []);
         sectors = more || compatible.Length == 0
-            ? Common(actions).Take(8).Select(s => new Choice(ToolNames.GetValueOrDefault(s,s),Tool:s)).ToArray()
+            ? quickActions.Take(8).Select(s => new Choice(ToolNames.GetValueOrDefault(s,s),Tool:s)).ToArray()
             : compatible.Where(ext => types.Length != 1 || ext != types[0]).Take(8-pinned.Length).Select(s => new Choice(s.ToUpperInvariant(),s))
-                .Concat(pinned.Select(p => new Choice(p.Title,p.Target,Preset:p.Id))).ToArray();
+                .Concat(pinned.Select(p => new Choice(p.Title,p.Target,p.Tool,p.Id))).ToArray();
         if (sectors.Length == 1) sectors = [sectors[0],new Choice("المزيد")];
         chosen = -1;
         if (design == null || (url == null && files.Length == 0)) { view.Child=null; return; }

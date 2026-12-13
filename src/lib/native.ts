@@ -52,7 +52,8 @@ export function syncSettings(settings: Settings, presets: Preset[], rank: Rankin
   const layouts = Array.from({length:7},(_,i) => wheelGeometry(settings.wheel,i+2))
   const palette = wheelPalette(settings.wheel, settings.dark)
   const icons = Object.fromEntries(Object.keys(formats).map(ext => [ext, wheelIcons[ext] ? ext : group(ext)]))
-  send('settings', {settings, presets: presets.filter(p => p.pinned), formats, actions, layouts, palette, icons, wheelIcons, emblem,
+  const formatGroups = Object.fromEntries(Object.entries(groups).flatMap(([name,list]) => list.map(ext => [ext,name])))
+  send('settings', {settings, presets: presets.filter(p => p.pinned), formats, actions, formatGroups, layouts, palette, icons, wheelIcons, emblem,
     outputChoices: [...new Set([...outputChoices,...Object.values(formats).flat()])]})
 }
 
