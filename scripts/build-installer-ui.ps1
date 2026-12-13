@@ -24,9 +24,13 @@ foreach ($dir in @((Join-Path $repo 'desktop'), (Join-Path $sdkInclude.FullName 
   if (Test-Path $dir) { $rcArgs += @('/i', $dir) }
 }
 $rcArgs += @('/fo', $resource, $source)
-& $rc.FullName @rcArgs
-if ($LASTEXITCODE) { throw "Resource compilation failed ($LASTEXITCODE)." }
-& $link.FullName /nologo /dll /noentry /machine:x86 "/out:$output" $resource
-if ($LASTEXITCODE) { throw "Full-width installer UI linking failed ($LASTEXITCODE)." }
+$rcOutput = & $rc.FullName @rcArgs 2>&1
+$rcExitCode = $LASTEXITCODE
+$rcOutput | ForEach-Object { Write-Host $_ }
+if ($rcExitCode -ne 0) { throw "Resource compilation failed ($rcExitCode): $($rcOutput -join ' | ')" }
+$linkOutput = & $link.FullName /nologo /dll /noentry /machine:x86 "/out:$output" $resource 2>&1
+$linkExitCode = $LASTEXITCODE
+$linkOutput | ForEach-Object { Write-Host $_ }
+if ($linkExitCode -ne 0) { throw "Full-width installer UI linking failed ($linkExitCode): $($linkOutput -join ' | ')" }
 if (!(Test-Path $output)) { throw 'Full-width installer UI was not created.' }
 Write-Host "Built full-width installer header resource: $output"
