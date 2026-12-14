@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using Shape = System.Windows.Shapes.Path;
 
 namespace AlgConvert;
 
@@ -90,7 +91,7 @@ internal sealed class GlassWheelFace : Canvas
                 Child=new Grid {ColumnDefinitions={new ColumnDefinition {Width=new GridLength(27)},new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)}}}
             };
             var body=(Grid)button.Child;
-            var icon=new Path {
+            var icon=new Shape {
                 Data=design.Icon(choices[i]), Width=20, Height=20, Stretch=Stretch.Uniform,
                 Stroke=Paint(color), StrokeThickness=1.9, StrokeStartLineCap=PenLineCap.Round,
                 StrokeEndLineCap=PenLineCap.Round, StrokeLineJoin=PenLineJoin.Round,
