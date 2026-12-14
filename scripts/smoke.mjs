@@ -31,11 +31,13 @@ async function download(trigger) {
   return readFile(await file.path())
 }
 try {
+  const splashStarted=Date.now()
   await page.goto(origin)
   await page.waitForSelector('.dropzone')
   await page.locator('.launch-screen').waitFor()
-  assert.match(await page.locator('.launch-footer').textContent(),/الدعم الفني/)
-  await page.locator('.launch-screen').waitFor({state:'detached',timeout:6000})
+  assert.equal((await page.locator('.launch-footer').textContent()).replace(/\s+/g,' ').trim(),'تصميم وتنفيذ م/وائل الجمال | الدعم الفني: 01222355769')
+  await page.locator('.launch-screen').waitFor({state:'detached',timeout:7000})
+  assert.ok(Date.now()-splashStarted>=3900,'the startup splash must remain visible for at least four seconds')
   assert.equal(await page.locator('html').getAttribute('dir'),'rtl')
   assert.deepEqual(await page.locator('.sidebar-brand .brand img').evaluate(async image => {await image.decode();return [image.naturalWidth,image.naturalHeight]}),[248,230])
   assert.match(await page.locator('link[rel="icon"]').getAttribute('href'),/brand\.png$/)
@@ -88,6 +90,10 @@ try {
   await click('جميع الأدوات')
   await click('تقسيم PDF')
   await input.setInputFiles({name:'merged.pdf', mimeType:'application/pdf',buffer:pdf})
+  await page.locator('.pdf-page-card').first().waitFor({timeout:20000})
+  assert.ok(await page.locator('.pdf-page-card').count()>=2)
+  await page.locator('.pdf-page-card').first().click()
+  assert.notEqual(await page.getByLabel('نطاق الصفحات المطلوب تقسيمها').inputValue(),'')
   await page.getByLabel('نطاق الصفحات المطلوب تقسيمها').fill('2-2')
   await run()
   const pages = unzipSync(await download(() => click('تنزيل الملف')))
@@ -218,6 +224,45 @@ try {
     assert.ok(Math.abs(page.getWidth()-841.89)<0.1)
     assert.ok(Math.abs(page.getHeight()-595.28)<0.1)
   }
+  await close()
+  await click('تحويل الصور')
+  const landscapeBytes=await readFile('public/samples/landscape.jpg')
+  const artworkBytes=await readFile('public/art/alg.png')
+  await input.setInputFiles([
+    {name:'horizontal-landscape.jpg',mimeType:'image/jpeg',buffer:landscapeBytes},
+    {name:'horizontal-artwork.png',mimeType:'image/png',buffer:artworkBytes},
+  ])
+  await click('دمج الصور')
+  await page.getByLabel('طريقة دمج الصور').selectOption('horizontal')
+  await page.getByLabel('صيغة الناتج').selectOption('png')
+  await page.getByLabel('هامش الطباعة بالملليمتر').fill('6')
+  await page.locator('.image-merge-preview').waitFor()
+  await page.locator('.drag-handle').first().dragTo(page.locator('.queue-item').nth(1))
+  assert.deepEqual(await page.locator('.queue-item .filename').allTextContents(),['horizontal-artwork.png','horizontal-landscape.jpg'])
+  await run()
+  const horizontalImage=await download(()=>click('تنزيل الملف'))
+  assert.equal(horizontalImage.subarray(1,4).toString(),'PNG')
+  assert.ok(horizontalImage.readUInt32BE(16)>horizontalImage.readUInt32BE(20),'horizontal merge should export a wide PNG')
+  await close()
+  await click('تحويل الصور')
+  await input.setInputFiles([
+    {name:'sheet-1.jpg',mimeType:'image/jpeg',buffer:landscapeBytes},
+    {name:'sheet-2.png',mimeType:'image/png',buffer:artworkBytes},
+    {name:'sheet-3.jpg',mimeType:'image/jpeg',buffer:landscapeBytes},
+    {name:'sheet-4.png',mimeType:'image/png',buffer:artworkBytes},
+  ])
+  await click('دمج الصور')
+  await page.getByLabel('طريقة دمج الصور').selectOption('a4')
+  await page.getByLabel('حجم صفحات دمج الصور').selectOption('a4-landscape')
+  await page.getByLabel('عدد الصور في صفحة A4').selectOption('4')
+  await page.locator('.merge-sheet-cell').first().waitFor()
+  assert.equal(await page.locator('.merge-sheet-cell').count(),4)
+  await run()
+  const nUp=await download(()=>click('تنزيل الملف'))
+  const nUpDocument=await PDFDocument.load(nUp)
+  assert.equal(nUpDocument.getPageCount(),1)
+  assert.ok(Math.abs(nUpDocument.getPage(0).getWidth()-841.89)<0.1)
+  assert.ok(Math.abs(nUpDocument.getPage(0).getHeight()-595.28)<0.1)
   await close()
   await click('جميع الأدوات')
   await click('PDF إلى Word')
@@ -383,6 +428,15 @@ try {
   assert.ok(vision.cutout.size > 0 && vision.cutout.transparent > 0 && vision.bounded.size <= .03*1024*1024)
 
   await checkWheel(page)
+  const pdfSmartTransfer=await page.evaluateHandle(async()=>{
+    const dt=new DataTransfer()
+    dt.items.add(new File([await (await fetch('./samples/guide.pdf')).blob()],'smart.pdf',{type:'application/pdf'}))
+    return dt
+  })
+  await page.dispatchEvent('.dropzone','dragover',{ctrlKey:true,dataTransfer:pdfSmartTransfer,clientX:456,clientY:320})
+  await page.locator('.sector[aria-label="استخراج الصور من PDF"]').waitFor()
+  await page.locator('.sector[aria-label="تقسيم PDF"]').waitFor()
+  await page.keyboard.press('Escape')
   await page.getByTitle('تجربة القائمة الدائرية').click()
   await page.keyboard.press('Tab')
   await page.getByText('تدوير', {exact:true}).waitFor()
@@ -429,7 +483,7 @@ try {
   await page.getByText('يتوفر الإصدار v2.2.0. تنزيله يدويًا من صفحة الإصدارات.',{exact:true}).waitFor()
   assert.deepEqual(errors,[])
   assert.deepEqual(external,[])
-  console.log('Passed: splash, six app palettes, sidebar motion, dashboard/history, selective multi-PDF image extraction, A4 image merge, ranged PDF split, queue controls, image/PDF/OCR/DOCX/PPTX, structured formats, EML and subtitles, maps, 3D, local AI, media, radial, mobile and offline requests.')
+  console.log('Passed: 4-second RTL splash, six app palettes, dashboard/history, glass and circular quick menus, smart PDF actions, selective PDF image extraction, visual page selection and ranged split, drag-reordered horizontal PNG merge, A4 n-up print layout, queue controls, image/PDF/OCR/DOCX/PPTX, structured formats, EML/subtitles, maps, 3D, local AI, media, mobile and offline requests.')
 } finally {
   await browser.close()
   await server.close()

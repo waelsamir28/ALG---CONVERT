@@ -5,10 +5,10 @@ export function modifier(event: DragEvent, key: Shortcut) {
   return key === 'Ctrl' ? event.ctrlKey : key === 'Alt' ? event.altKey : event.shiftKey
 }
 export function inspectDrag(data: DataTransfer) {
-  return [...new Set(Array.from(data.items).filter(i => i.kind === 'file').map(i => {
+  return Array.from(data.items).filter(i => i.kind === 'file').map(i => {
     const file = i.getAsFile()
     return file ? extension(file.name) : fromMime(i.type)
-  }))]
+  })
 }
 async function directory(entry: FileSystemEntry): Promise<File[]> {
   if (entry.isFile) return [await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve,reject))]

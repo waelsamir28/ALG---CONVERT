@@ -27,6 +27,54 @@
 .wheel-status .wheel-face {filter: drop-shadow(0 4px 12px #08133847);}
 .wheel-status .hub-progress {stroke-width: 7;}
 
+.wheel-anchor-glass {--panel-width:min(var(--dial-size),calc(100vw - 28px));--r:calc(var(--panel-width) / 2);width:var(--panel-width);height:var(--menu-height);aspect-ratio:auto;left:clamp(var(--r),var(--x),calc(100% - var(--r)));top:clamp(calc(var(--menu-height) / 2 + 24px),var(--y),calc(100% - var(--menu-height) / 2 - 68px));}
+.wheel-anchor-glass .glass-menu {width:100%;}
+.wheel-anchor-glass .close-wheel {right:-10px;top:-13px;left:auto;border:1px solid var(--line);}
+.wheel-anchor-glass .customize-wheel {left:-10px;right:auto;top:-13px;border:1px solid var(--line);}
+.glass-menu {--menu-padding:13px;position:relative;display:grid;gap:10px;width:min(var(--menu-width),100%);padding:var(--menu-padding);border:1px solid color-mix(in srgb,var(--menu-border) 38%,var(--line));border-radius:23px;color:var(--menu-ink);background:linear-gradient(145deg,color-mix(in srgb,var(--menu-bg) 91%,var(--menu-glass) 9%),color-mix(in srgb,var(--menu-bg) 95%,var(--menu-glass) 5%));box-shadow:0 20px 48px color-mix(in srgb,var(--menu-glass) 25%,transparent),inset 0 1px #ffffffa0;backdrop-filter:blur(22px) saturate(1.25);}
+.glass-menu::before {content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(122deg,#ffffff42,transparent 38%,color-mix(in srgb,var(--menu-accent) 10%,transparent));opacity:.7;}
+.glass-menu-head,.glass-menu-foot {position:relative;display:flex;align-items:center;justify-content:space-between;gap:9px;min-width:0;}
+.glass-menu-head {padding:0 3px 3px;font-size:13px;font-weight:760;}
+.glass-menu-head span {max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--menu-muted);font-size:10px;font-weight:630;}
+.glass-menu-grid {position:relative;display:grid;grid-template-columns:repeat(var(--menu-columns),minmax(0,1fr));gap:var(--menu-gap);}
+.glass-menu-action {position:relative;display:grid;grid-template-columns:25px minmax(0,1fr) 14px;align-items:center;gap:8px;min-width:0;min-height:var(--menu-height);padding:9px 11px;border:1px solid color-mix(in srgb,var(--item-color) 37%,#ffffffb0);border-radius:var(--menu-radius);color:var(--menu-ink);text-align:start;font-size:12px;font-weight:740;background:linear-gradient(135deg,color-mix(in srgb,var(--item-color) 17%,#ffffffb5),color-mix(in srgb,var(--item-color) 9%,#ffffff6b));box-shadow:inset 0 1px #ffffffb8,0 3px 11px color-mix(in srgb,var(--item-color) 10%,transparent);backdrop-filter:blur(12px);transition:transform .2s cubic-bezier(.2,.7,.25,1.15),border-color .2s,box-shadow .2s,background-color .2s;}
+[data-theme=dark] .glass-menu-action {color:var(--menu-ink);background:linear-gradient(135deg,color-mix(in srgb,var(--item-color) 25%,#16243bed),color-mix(in srgb,var(--item-color) 15%,#101a2bdc));border-color:color-mix(in srgb,var(--item-color) 48%,#ffffff30);box-shadow:inset 0 1px #ffffff24,0 4px 14px #0610255c;}
+.glass-menu-action:hover,.glass-menu-action:focus-visible {z-index:1;border-color:var(--item-color);color:var(--menu-accent);box-shadow:0 9px 22px color-mix(in srgb,var(--item-color) 23%,transparent),inset 0 1px #ffffffd6;}
+.glass-menu.lift .glass-menu-action:hover,.glass-menu.lift .glass-menu-action:focus-visible {transform:translateY(-2px) scale(1.045);}
+.glass-menu-action > svg {width:23px;height:23px;overflow:visible;color:var(--item-color);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 2px #14224a20);}
+.glass-menu-action > span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.glass-menu-chevron {color:var(--menu-muted);opacity:.65;}
+.glass-menu-foot {padding:2px 3px 0;color:var(--menu-muted);font-size:9.5px;font-weight:650;}
+.glass-menu-foot i {width:7px;height:7px;border-radius:50%;background:var(--menu-accent);box-shadow:0 0 9px var(--menu-accent);}
+.glass-menu-foot span {margin-inline-start:auto;color:var(--menu-muted);}
+.glass-menu-progress {display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;color:var(--menu-muted);font-size:9px;font-weight:700;}
+.glass-menu-progress > bdi {color:var(--menu-accent);}
+.glass-menu-progress > i {grid-column:1/-1;height:5px;border-radius:99px;background:color-mix(in srgb,var(--menu-accent) 13%,transparent);overflow:hidden;}
+.glass-menu-progress > i > b {display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--menu-glass),var(--menu-accent));transition:width .12s;}
+.glass-menu.is-preview {--menu-padding:8px;gap:7px;width:100%;border-radius:18px;box-shadow:0 11px 27px color-mix(in srgb,var(--menu-glass) 18%,transparent),inset 0 1px #ffffffa0;}
+.glass-menu.enter-grow {animation:glass-grow var(--duration) var(--curve) both;}
+.glass-menu.enter-spin {animation:glass-spin var(--duration) var(--curve) both;}
+.glass-menu.enter-fade {animation:glass-fade var(--duration) var(--curve) both;}
+.glass-menu.enter-cascade .glass-menu-action {animation:glass-grow calc(var(--duration)*.52) var(--curve) both;}
+.glass-menu.enter-cascade .glass-menu-action:nth-child(2n) {animation-delay:calc(var(--duration)*.06);}
+.glass-menu.enter-cascade .glass-menu-action:nth-child(3n) {animation-delay:calc(var(--duration)*.1);}
+.glass-menu.effect-pulse.is-working {animation:glass-pulse var(--cycle) ease-in-out infinite;}
+.glass-menu.effect-wave.is-working .glass-menu-action {animation:glass-wave var(--cycle) ease-in-out calc(var(--cycle)*var(--wave-index)) infinite;}
+.glass-menu.effect-wave.is-working .glass-menu-action:nth-child(1) {--wave-index:0;}
+.glass-menu.effect-wave.is-working .glass-menu-action:nth-child(2) {--wave-index:-.15;}
+.glass-menu.effect-wave.is-working .glass-menu-action:nth-child(3) {--wave-index:-.3;}
+.glass-menu.effect-wave.is-working .glass-menu-action:nth-child(4) {--wave-index:-.45;}
+.glass-menu.effect-orbit.is-working .glass-menu-head::after {content:'';width:8px;height:8px;position:absolute;left:10px;border-radius:50%;background:var(--menu-accent);box-shadow:0 0 14px var(--menu-accent);animation:glass-orbit var(--cycle) linear infinite;}
+@keyframes glass-grow {from{opacity:0;transform:scale(.84)}to{opacity:1;transform:scale(1)}}
+@keyframes glass-spin {from{opacity:0;transform:rotate(-8deg) scale(.86)}to{opacity:1;transform:rotate(0) scale(1)}}
+@keyframes glass-fade {from{opacity:0}to{opacity:1}}
+@keyframes glass-pulse {0%,100%{filter:saturate(.92);transform:scale(.99)}50%{filter:saturate(1.12);transform:scale(1.015)}}
+@keyframes glass-wave {0%,50%,100%{opacity:1;transform:translateY(0)}25%{opacity:.7;transform:translateY(-3px)}}
+@keyframes glass-orbit {to{transform:rotate(360deg) translateX(-14px) rotate(-360deg)}}
+.glass-menu.is-preview .glass-menu-action {grid-template-columns:19px minmax(0,1fr) 11px;min-height:clamp(40px,calc(var(--menu-height)*.72),58px);gap:5px;padding:6px 7px;font-size:10px;border-radius:var(--menu-radius);}
+.glass-menu.is-preview .glass-menu-action > svg {width:18px;height:18px;}
+.glass-menu.is-preview .glass-menu-chevron {width:12px;}
+
 @media (prefers-reduced-motion: no-preference) {
   .wheel-face.lift .sector:is(.active,:focus-visible) .sector-content {transform: translate(var(--sx),var(--sy));}
   .enter-grow .dial-motion {animation: dial-open var(--duration) var(--curve) both;}
@@ -61,6 +109,11 @@
 .dial-editor-content {display:grid;grid-template-columns: 1.11fr 1fr;}
 .dial-options {padding:22px 27px 27px;min-width:0;}
 .dial-options h3 {font-size:16px;}
+.dial-display-mode {padding:0 0 14px;margin-bottom:14px;border-bottom:1px solid var(--line);}
+.dial-display-mode h3 {margin-bottom:8px;font-size:14px;color:var(--soft);}
+.dial-display-mode .dial-choice {grid-template-columns:1fr 1fr;}
+.dial-display-mode .dial-choice button {min-height:40px;}
+.glass-shape-choice button {min-height:42px;}
 .dial-themes {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:11px;}
 .dial-themes button {background:var(--tint);color:var(--soft);position:relative;font-size:13.5px;font-weight:660;border:1.5px solid var(--line);display:grid;justify-items:center;align-content:center;gap:6px;min-height:98px;border-radius:14px;}
 .dial-themes .theme-mark {transition:transform .32s cubic-bezier(.22,.72,.32,1.22);}

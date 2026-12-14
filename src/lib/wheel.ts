@@ -19,18 +19,20 @@ export const easing = {
 export const ranges = {
   size: [280, 440, 10], thickness: [19, 28, 1], gap: [0, 14, 1],
   rounding: [0, 100, 1], bend: [-22, 22, 1], angle: [-180, 180, 1],
-  duration: [150, 1000, 50], speed: [0.5, 2, 0.25],
+  duration: [150, 1000, 50], speed: [0.5, 2, 0.25], buttonHeight: [48, 88, 2],
 } as const
 export type WheelMetric = keyof typeof ranges
 export type WheelStyle = Record<WheelMetric, number> & {
   theme: keyof typeof themes; shape: keyof typeof shapes; entrance: keyof typeof entrances
   effect: keyof typeof effects; easing: keyof typeof easing; hover: boolean
+  mode: 'circle' | 'glass'; buttonShape: 'rounded' | 'pill' | 'square'; columns: number
 }
 export const wheelDefaults: WheelStyle = {
   theme: 'colorful', shape: 'petals', size: 360, thickness: 25, gap: 7, rounding: 64, bend: 0, angle: 0,
   entrance: 'spin', effect: 'orbit', easing: 'smooth', duration: 400, speed: 1, hover: true,
+  mode: 'circle', buttonShape: 'rounded', columns: 2, buttonHeight: 62,
 }
-const previousWheelDefaults: WheelStyle = {
+const previousWheelDefaults = {
   theme: 'ocean', shape: 'ring', size: 360, thickness: 25, gap: 5, rounding: 32, bend: 0, angle: 0,
   entrance: 'spin', effect: 'orbit', easing: 'smooth', duration: 400, speed: 1, hover: true,
 }
@@ -40,7 +42,7 @@ export function wheelPreferences(saved?: Partial<WheelStyle>): WheelStyle {
   if (!saved) return style
   // Upgrade an untouched default wheel to the newly selected colorful petal design,
   // while keeping every preference that the user has customized.
-  const keys = Object.keys(previousWheelDefaults) as (keyof WheelStyle)[]
+  const keys = Object.keys(previousWheelDefaults) as (keyof typeof previousWheelDefaults)[]
   if (keys.every(key => saved[key] === previousWheelDefaults[key])) return style
   const pick = <T extends string>(key: T | undefined, values: Record<T,unknown>, fallback: T) =>
     key && Object.prototype.hasOwnProperty.call(values,key) ? key : fallback
@@ -50,6 +52,9 @@ export function wheelPreferences(saved?: Partial<WheelStyle>): WheelStyle {
   style.effect = pick(saved.effect, effects, style.effect)
   style.easing = pick(saved.easing, easing, style.easing)
   if (typeof saved.hover === 'boolean') style.hover = saved.hover
+  style.mode = pick(saved.mode, {circle: true, glass: true}, style.mode)
+  style.buttonShape = pick(saved.buttonShape, {rounded: true, pill: true, square: true}, style.buttonShape)
+  if (typeof saved.columns === 'number' && Number.isFinite(saved.columns)) style.columns = Math.max(1, Math.min(4, Math.round(saved.columns)))
   for (const key of Object.keys(ranges) as WheelMetric[]) {
     const [min,max] = ranges[key]
     const value = saved[key]

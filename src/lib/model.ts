@@ -69,6 +69,7 @@ export interface Options {
   gpu: 'cpu' | 'auto' | 'nvenc' | 'qsv' | 'amf'; speech: 'ar' | 'ar-EG' | 'en' | 'auto'
   cutoutAI: boolean; upscale: 1 | 2 | 4; wordMode: 'editable' | 'visual' | 'plain'
   pageLayout: 'original' | 'a4-portrait' | 'a4-landscape'; imageSelection: string[]
+  mergeLayout: 'individual' | 'horizontal' | 'vertical' | 'a4'; mergeCount: 2 | 4 | 6 | 8; mergeMargin: number
 }
 export const standard: Options = {
   quality: 88, width: 0, height: 0, percent: 100, dpi: 0, strip: true,
@@ -77,6 +78,7 @@ export const standard: Options = {
   pages: '', text: '', password: '', lang: 'ara+eng', start: 0, duration: 0,
   codec: 'libx264', name: '', layout: false, maxMB: 0, gpu: 'cpu', speech: 'ar-EG',
   cutoutAI: false, upscale: 1, wordMode: 'editable', pageLayout:'original', imageSelection:[],
+  mergeLayout:'individual', mergeCount:2, mergeMargin:10,
 }
 
 export type Preset = {
@@ -104,7 +106,7 @@ export const tools: Record<Tool, { title: string; description: string; category:
   convert: { title: 'تحويل الملفات', description: 'اختر ملفاتك ثم حدّد الصيغة المطلوبة لكل ملف.', category: 'extra' },
   image: { title: 'تحويل الصور', description: 'غيّر صيغة الصور أو عدّل الأبعاد والجودة قبل التحويل.', category: 'images' },
   compress: { title: 'ضغط الملفات', description: 'قلّل حجم الصور والوسائط وملفات PDF أو اجمع ملفاتك في أرشيف ZIP.', category: 'extra' },
-  merge: { title: 'دمج PDF والصور', description: 'اجمع ملفات PDF أو عدة صور في مستند واحد، واختر صفحات A4 الطولية أو العرضية للصور.', category: 'pdf' },
+  merge: { title: 'دمج PDF والصور', description: 'ادمج الصور أفقيًا أو رأسيًا، أو رتّب 2 أو 4 أو 6 أو 8 صور في صفحات A4 مع معاينة وهوامش قابلة للضبط. ويمكن دمج ملفات PDF أيضًا.', category: 'pdf' },
   video: { title: 'تحويل الفيديو', description: 'اختر صيغة الفيديو والجودة الملائمة لجهازك.', category: 'media' },
   audio: { title: 'استخراج الصوت', description: 'استخرج الصوت من فيديو أو حوّل بين صيغ الصوت المختلفة.', category: 'media' },
   ocr: { title: 'استخراج النصوص', description: 'تعرّف على النصوص العربية والإنجليزية في الصور وملفات PDF باستخدام OCR.', category: 'docs' },
@@ -118,7 +120,7 @@ export const tools: Record<Tool, { title: string; description: string; category:
   trace: { title: 'تحويل إلى SVG', description: 'تتبّع الأشكال والألوان لإنشاء مسارات متجهة قابلة للتكبير.', category: 'images' },
   crop: { title: 'قص الصور', description: 'اختر الجزء المطلوب كنسبة من أبعاد الصورة.', category: 'images' },
   pixel: { title: 'طمس جزء من الصورة', description: 'أخفِ التفاصيل الحساسة داخل منطقة تحددها.', category: 'images' },
-  split: { title: 'تقسيم PDF', description: 'احفظ صفحات النطاق الذي تختاره كملفات PDF مستقلة داخل ZIP.', category: 'pdf' },
+  split: { title: 'تقسيم PDF', description: 'عاين الصفحات وحدّد نطاقًا أو صفحات منفردة، ثم احفظها كملفات PDF مستقلة داخل ZIP.', category: 'pdf' },
   extract: { title: 'استخراج وترتيب الصفحات', description: 'أدخل الصفحات والنطاقات بالترتيب المطلوب.', category: 'pdf' },
   pdfImages: { title: 'استخراج الصور من PDF', description: 'اعرض الصور المضمّنة في PDF، حدّد الصور التي تريدها، ثم نزّلها في ملف ZIP.', category: 'pdf' },
   watermark: { title: 'إضافة علامة مائية', description: 'أضف نصًا شفافًا إلى صفحات المستند.', category: 'pdf' },

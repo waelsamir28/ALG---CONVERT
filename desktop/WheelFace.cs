@@ -10,7 +10,8 @@ namespace AlgConvert;
 internal record WheelPart(string D, double X, double Y, double Dx, double Dy, int Color);
 internal record WheelLayout(double Hub, WheelPart[] Parts, double Scale);
 internal record WheelPalette(string Accent, string Surface, string Ink, string Muted, string Label, string HoverInk, string Highlight, string[] Colors);
-internal record WheelStyle(double Size, string Entrance, string Easing, double Duration, string Effect, double Speed, bool Hover);
+internal record WheelStyle(double Size, string Entrance, string Easing, double Duration, string Effect, double Speed, bool Hover,
+    string Mode="circle", string ButtonShape="rounded", int Columns=2, double ButtonHeight=62, double Gap=7);
 
 internal sealed class WheelDesign(JsonElement payload)
 {

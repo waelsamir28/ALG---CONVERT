@@ -14,9 +14,9 @@ export function SplashScreen({visible}:{visible:boolean}){
         <h1>كل ملفاتك… في مكان واحد</h1>
         <p>صور ومستندات وصوت وفيديو — معالجة محلية على جهازك</p>
         <div className="launch-loading"><span>جارٍ تجهيز مساحة العمل</span><b className="latin" dir="ltr">ALG-CONVERT</b></div>
-        <div className="launch-progress" aria-label="جارٍ التحميل"><motion.i initial={{scaleX:0}} animate={{scaleX:1}} transition={{duration:1.58,ease:'easeInOut'}}/></div>
+        <div className="launch-progress" aria-label="جارٍ التحميل"><motion.i initial={{scaleX:0}} animate={{scaleX:1}} transition={{duration:3.9,ease:'linear'}}/></div>
         <div className="launch-privacy"><ShieldCheck size={17}/>خصوصيتك أولًا — ملفاتك لا تغادر جهازك</div>
-        <footer className="launch-footer"><span>الدعم الفني</span><b>م/ وائل الجمال · <bdi dir="ltr">01222355769</bdi></b></footer>
+        <footer className="launch-footer">تصميم وتنفيذ م/وائل الجمال | الدعم الفني: <bdi dir="ltr">01222355769</bdi></footer>
       </motion.div>
     </motion.section>}
   </AnimatePresence>

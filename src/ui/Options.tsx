@@ -29,11 +29,12 @@ export function OptionsForm({value: v, change, tool, types, target, file, preset
   const images = tool !== 'rename' && kind !== 'archive' && (types.some(t => group(t) === 'image') || (preset && kind === 'image'))
   const media = tool !== 'rename' && kind !== 'archive' && (types.some(t => ['audio','video'].includes(group(t))) || (preset && ['audio','video'].includes(kind)))
   const pdf = tool !== 'rename' && (types.includes('pdf') || ['extract','merge','long'].includes(tool))
+  const imageMerge=tool==='merge'&&types.length>0&&types.every(type=>group(type)==='image')
   const office = types.length > 0 && types.every(t => ['docx','odt','rtf','txt','xlsx','xls','xlsb','xlsm','ods','csv'].includes(t)) && ['pdf','txt','rtf','docx','odt','html','epub','xls','xlsx','csv','ods'].includes(target)
   const speech = media && target === 'txt'
   const sizeTarget = (images && ['jpg','webp'].includes(target)) || (media && ['mp4','mov','mkv','webm','mp3','aac','m4a','opus'].includes(target))
   const quality = !speech && !(sizeTarget && v.maxMB) && (images || media || (pdf && kind === 'image')) && !['ocr', 'trace'].includes(tool)
-  const range = tool === 'extract' || tool === 'split' || (pdf && !['pdfImages','pdfCompress','compress','protect'].includes(tool))
+  const range = tool === 'extract' || tool === 'split' || (pdf && !imageMerge && !['pdfImages','pdfCompress','compress','protect'].includes(tool))
   const [open, setOpen] = useState(!!preset || needed.includes(tool))
   const update = (partial: Partial<Options>) => change({...v, ...partial})
   const num = (key: keyof Options, label: string, max: number, min = 0, placeholder = 'تلقائي') =>
@@ -54,9 +55,22 @@ export function OptionsForm({value: v, change, tool, types, target, file, preset
       {tool === 'protect' && <label className="field">كلمة مرور الملف<input type="password" dir="auto" autoComplete="new-password" placeholder="أدخل كلمة مرور قوية" value={v.password} onChange={e => update({password: e.target.value})}/></label>}
       {tool === 'watermark' && <label className="field">نص العلامة المائية<input value={v.text} maxLength={120} placeholder="مثال: للاستخدام الداخلي" onChange={e => update({text: e.target.value})}/></label>}
       {tool === 'ocr' && <label className="field">لغة النص<Select label="لغة النص" options={{'ara+eng':'العربية والإنجليزية', ara:'العربية', eng:'الإنجليزية'}} value={v.lang} onChange={lang => update({lang})}/></label>}
-      {tool==='merge'&&types.length>0&&types.every(type=>group(type)==='image')&&<label className="field">حجم صفحات دمج الصور<Select label="حجم صفحات دمج الصور" value={v.pageLayout}
-        options={{'a4-portrait':'A4 · طولي','a4-landscape':'A4 · عرضي',original:'حسب أبعاد الصور'}} onChange={pageLayout=>update({pageLayout:pageLayout as Options['pageLayout']})}/>
-        <span className="muted">توضع كل صورة في صفحة مستقلة مع الحفاظ على تناسب أبعادها.</span></label>}
+      {imageMerge&&<>
+        <div className="options-grid image-merge-controls">
+          <label className="field">طريقة الدمج<Select label="طريقة دمج الصور" value={v.mergeLayout}
+            options={{individual:'صفحة لكل صورة',horizontal:'دمج أفقي في صورة واحدة',vertical:'دمج رأسي في صورة واحدة',a4:'تخطيط A4 للطباعة'}}
+            onChange={mergeLayout=>update({mergeLayout:mergeLayout as Options['mergeLayout'],pageLayout:mergeLayout==='a4'&&v.pageLayout==='original'?'a4-portrait':v.pageLayout})}/></label>
+          <label className="field">حجم صفحات دمج الصور<Select label="حجم صفحات دمج الصور" value={v.pageLayout}
+            options={v.mergeLayout==='a4'?{'a4-portrait':'A4 · طولي','a4-landscape':'A4 · عرضي'}:{'a4-portrait':'A4 · طولي','a4-landscape':'A4 · عرضي',original:'حسب أبعاد الصور'}}
+            onChange={pageLayout=>update({pageLayout:pageLayout as Options['pageLayout']})}/></label>
+          {v.mergeLayout==='a4'&&<label className="field">عدد الصور في الصفحة<Select label="عدد الصور في صفحة A4" value={String(v.mergeCount)}
+            options={{2:'صورتان',4:'4 صور',6:'6 صور',8:'8 صور'}} onChange={mergeCount=>update({mergeCount:+mergeCount as Options['mergeCount']})}/></label>}
+        </div>
+        <label className="field range-field image-merge-margin"><span>الهامش حول الصور <bdi className="latin">{v.mergeMargin} مم</bdi></span>
+          <input type="range" aria-label="هامش الطباعة بالملليمتر" min="0" max="30" step="1" value={v.mergeMargin}
+            onChange={e=>update({mergeMargin:+e.target.value})}/></label>
+        <p className="queue-tip">رتّب الصور بالسحب من مقبض التحريك. اختر PDF للطباعة متعددة الصفحات، أو PNG/JPG لصورة مجمّعة واحدة.</p>
+      </>}
       {range && <label className="field">{tool === 'merge' ? 'ترتيب الصفحات بعد الدمج' : tool==='split' ? 'نطاق الصفحات المطلوب تقسيمها' : 'نطاق الصفحات وترتيبها'}<input placeholder={tool === 'extract' ? 'مثال: 3,1-2,5' : tool==='split' ? 'كل الصفحات أو مثال: 2-6' : 'كل الصفحات أو مثال: 3,1-2,5'} dir="auto" value={v.pages} onChange={e => update({pages: e.target.value})}/>
         {tool==='split'&&<span className="muted">ستُنزّل الصفحات المحددة كملفات PDF منفصلة داخل ZIP.</span>}</label>}
       {pdf && target === 'docx' && <label className="field">تخطيط Word<Select label="تخطيط Word" value={v.wordMode}

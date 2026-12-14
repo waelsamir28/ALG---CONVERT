@@ -58,7 +58,7 @@ async function engine(sources: SourceFile[], to: string, tool: Tool, opts: Optio
     if (structuredFormats.includes(ext)) return convertDocument(file,to,opts.pages,progress,signal)
   }
   if (tool === 'ocr' || (kind === 'image' && to === 'txt')) return recognize(file, opts, progress, signal)
-  if (tool === 'merge' || (ext === 'pdf' && ['zip','pdf'].includes(to)) || (kind === 'image' && to === 'pdf')) return modifyPDF(files, tool, opts, progress, signal)
+  if (tool === 'merge' || (ext === 'pdf' && ['zip','pdf'].includes(to)) || (kind === 'image' && to === 'pdf')) return modifyPDF(files, tool, opts, progress, signal, to)
   if (ext === 'pdf' && ['jpg','png','webp'].includes(to)) return pdfPicture(file, to, opts, progress, signal)
   if (ext === 'pdf' && to === 'pptx') return pdfSlides(file,opts,progress,signal)
   if (media) {

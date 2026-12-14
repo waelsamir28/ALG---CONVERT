@@ -49,7 +49,7 @@ export const emailTargets = words('txt html pdf json zip')
 const archiveTargets = words('zip 7z tar')
 const tableTargets = words('xlsx xls xlsb csv ods tsv html json jsonl yaml toml xml pdf txt')
 export const outputChoices = Array.from(new Set([...imageTargets, ...audioTargets, ...videoTargets, ...docTargets, ...structuredTargets, ...subtitleTargets, ...modelTargets, ...archiveTargets, ...tableTargets, 'ttf', 'woff', 'woff2', 'dxf', ...maps]))
-export const shortTools: Tool[] = ['upscale','word','transcribe','subtitle','data','model','rename','compress','cutout','rotate','merge','ocr','audio','frame','long','number','archive']
+export const shortTools: Tool[] = ['merge','pdfImages','split','upscale','word','transcribe','subtitle','data','model','rename','compress','cutout','rotate','ocr','audio','frame','long','number','archive']
 
 function dataConversions(ext: string, includeText = true) {
   if (!structuredFormats.includes(ext) && !sheets.includes(ext)) return []
@@ -90,7 +90,7 @@ export function targets(ext: string, tool: Tool = 'convert', native = false): st
     const direct = (image && imageTargets.includes(ext) && ext !== 'svg') || pdf || (video && videoTargets.includes(ext)) || (sound && audioTargets.includes(ext))
     return direct ? [ext, 'zip'] : ['zip']
   }
-  if (tool === 'merge') return pdf || image ? ['pdf'] : []
+  if (tool === 'merge') return pdf ? ['pdf'] : image ? ['pdf','png','jpg'] : []
   if (tool === 'ocr') return pdf || image ? ['txt'] : []
   if (tool === 'frame') return video ? ['jpg', 'png'] : []
   if (tool === 'audio') return video || sound ? audioTargets : []

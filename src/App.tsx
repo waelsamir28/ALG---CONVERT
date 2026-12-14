@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Download, Info, Undo2, X } from 'lucide-react'
 import { Dashboard, Footer, FormatsModal, Help, Sidebar, ToolsModal, Topbar } from './ui/Dashboard'
@@ -21,7 +21,7 @@ import { SplashScreen } from './ui/SplashScreen'
 import { defaultFormatCategories, restoreFormatCategories } from './lib/format-categories'
 import { defaults, initialPresets, message, restoreSettings, toolDefaults, uid, type SourceFile, type Page, type RecordItem, type Tool } from './lib/model'
 import { clearRecovery, db, download, getRecovery, useStored } from './lib/storage'
-import { extension, formatRanking, newJob } from './lib/formats'
+import { extension, formatRanking, group, newJob } from './lib/formats'
 import { bindingFromEvent, editingTarget } from './lib/keyboard'
 import { droppedFiles, inspectDrag, modifier } from './lib/drop'
 import { desktop, listen, registerDrops, rpc, send, syncSettings, type NativeEvent, type NativeFile } from './lib/native'
@@ -65,7 +65,7 @@ export default function App() {
   useEffect(()=>{
     if(!splash)return
     try{sessionStorage.setItem('alg.splash.seen','true')}catch{/* Storage may be disabled in private contexts. */}
-    const timeout=window.setTimeout(()=>setSplash(false),1750)
+    const timeout=window.setTimeout(()=>setSplash(false),4000)
     return()=>window.clearTimeout(timeout)
   },[splash])
   const close = () => { setModal(undefined); setWheel(undefined); actionRef.current = undefined }
@@ -127,7 +127,7 @@ export default function App() {
     }).catch(() => {})
     return () => {active=false}
   }, [settings.recover,notify])
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = settings.dark ? 'dark' : 'light'
     document.documentElement.dataset.palette = settings.appTheme
     document.documentElement.dataset.sidebarMotion = settings.sidebarMotion ? 'on' : 'off'
@@ -229,9 +229,18 @@ export default function App() {
   function accept(files: SourceFile[], action = actionRef.current, native?: NativeEvent) {
     close()
     if (!files.length) return
-    if (action && (action.tool !== 'convert' || action.target || action.preset)) {void instant(files, action, native); return}
+    if (action && (action.tool !== 'convert' || action.target || action.preset)) {
+      if (['merge','split','pdfImages'].includes(action.tool)) {
+        setToast('')
+        setSession({tool:action.tool,files,preset:action.preset,target:action.target})
+      } else void instant(files, action, native)
+      return
+    }
     setToast('')
     setSession(prev => prev ? {...prev, files:prev.files.concat(files)} : {tool:'convert',files})
+  }
+  function smartDrop(types:string[]) {
+    return types.length>0&&(types.every(type=>type==='pdf')||types.length>1&&types.every(type=>group(type)==='image'))
   }
   async function choose(folder = false) {
     if (!desktop) { (folder ? directory : input).current?.click(); return }
@@ -273,7 +282,8 @@ export default function App() {
       e.preventDefault(); data.dropEffect = 'copy'
       if (modal === 'wheel') {data.dropEffect = 'none'; return}
       if (!wheel && !session && settings.radial && modifier(e, settings.shortcut)) {
-        setWheel(openWheel(e.clientX,e.clientY,inspectDrag(data),undefined,true)); setDrag(false)
+        const types=inspectDrag(data)
+        setWheel(openWheel(e.clientX,e.clientY,types,undefined,true,smartDrop(types))); setDrag(false)
       } else if (!wheel) setDrag(true)
     }
     const leave = (e: DragEvent) => {
@@ -281,8 +291,9 @@ export default function App() {
       setDrag(false); if (wheel?.drag) setWheel(undefined)
     }
     const drop = async (e: DragEvent) => {
+      const data=e.dataTransfer
+      if(data?.types.includes('application/x-alg-convert-reorder'))return
       e.preventDefault(); setDrag(false)
-      const data = e.dataTransfer
       if (!data || modal === 'wheel') return
       const link = data.getData('text/uri-list').split('\n').find(s => s && !s.startsWith('#')) || data.getData('text/plain')
       const sector = (e.target as Element).closest<SVGGElement>('[data-wheel]')?.dataset.wheel
@@ -295,7 +306,8 @@ export default function App() {
         if (!files.length) {close();notify('لم يتم العثور على ملفات.');return}
         await registerDrops(files)
         if (!action && !session && (wheel || (settings.radial && modifier(e,settings.shortcut)))) {
-          setWheel(openWheel(e.clientX,e.clientY,files.map(f => extension(f.name)),files));return
+          const types=files.map(f=>extension(f.name))
+          setWheel(openWheel(e.clientX,e.clientY,types,files,false,smartDrop(types)));return
         }
         accept(files,action)
       } catch (err) { close(); notify(message(err)) }

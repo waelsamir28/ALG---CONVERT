@@ -425,9 +425,8 @@ button.file-info:hover {color: var(--brand);}
 .launch-progress i {display:block;width:100%;height:100%;transform-origin:right;border-radius:inherit;background:linear-gradient(90deg,#ffffff8c,#fff,#b8f4ff);box-shadow:0 0 16px #ffffffa0;}
 .launch-privacy {display:flex;align-items:center;justify-content:center;gap:7px;margin-top:17px;color:#ffffffbd;font-size:10.5px;}
 .launch-privacy svg {color:#a5ffdc;}
-.launch-footer {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:25px;padding-top:15px;border-top:1px solid #ffffff2c;text-align:right;font-size:11px;}
-.launch-footer span {color:#ffffff9f;}
-.launch-footer b {color:#fff;font-weight:720;}
+.launch-footer {display:block;margin-top:25px;padding-top:15px;border-top:1px solid #ffffff2c;text-align:center;text-wrap:balance;font-size:11px;font-weight:680;line-height:1.9;color:#ffffffd9;}
+.launch-footer bdi {display:inline-block;color:#fff;font-weight:760;}
 @keyframes launch-drift {from{transform:translate3d(-9px,-6px,0) scale(.96)}to{transform:translate3d(14px,11px,0) scale(1.05)}}
 @keyframes launch-sparkle {0%,100%{opacity:.55;transform:scale(.82) rotate(-8deg)}50%{opacity:1;transform:scale(1.08) rotate(9deg)}}
 @media(max-width:560px){
