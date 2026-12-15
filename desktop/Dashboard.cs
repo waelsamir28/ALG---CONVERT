@@ -39,7 +39,7 @@ internal sealed class Dashboard : Window
         Content = browser;
         // WPF cannot show a maximized window without activating it. The background
         // host needs a normal window for WebView2 initialization, then hides it.
-        ShowActivated = ShowInTaskbar = !cli && !request.Tray;
+        ShowActivated = ShowInTaskbar = !cli && !request.Tray && !request.Wheel;
         if (ShowActivated) WindowState = WindowState.Maximized;
         else Opacity = 0;
         engines = new Engines(files, cli, Notice);
@@ -129,6 +129,15 @@ internal sealed class Dashboard : Window
     public async Task<Reply> LaunchAsync(Launch launch)
     {
         await ready.Task.WaitAsync(TimeSpan.FromSeconds(45));
+        if (launch.Wheel)
+        {
+            if (wheel?.ShowContextWheel(launch.Files) == true) return new Reply(0,null);
+            Restore();
+            if (launch.Files.Length != 0) Post(new {kind="files",files=launch.Files.Select(p => files.Register(p)).ToArray()});
+            const string error = "تعذّر فتح القائمة الدائرية؛ أُضيفت الملفات إلى التطبيق.";
+            Notice(error);
+            return new Reply(1,error);
+        }
         if (launch.Tray || cli) Hide();
         if (launch.To == null)
         {
@@ -174,6 +183,7 @@ internal sealed class Dashboard : Window
             {
                 await LaunchAsync(new Launch(paths,null,false)); return;
             }
+            if (choice.Tool is "merge" or "split" or "pdfImages") Restore();
             var reply = await ConvertFiles(paths,choice,radial:true);
             if (!IsVisible || reply.Code != 0) Notice(reply.Message ?? "اكتمل التحويل.");
         } catch (Exception e) {Notice(e.Message);}

@@ -13,7 +13,7 @@ using System.Windows;
 
 namespace AlgConvert;
 
-internal record Launch(string[] Files, string? To, bool Tray);
+internal record Launch(string[] Files, string? To, bool Tray, bool Wheel = false);
 internal record Reply(int Code, string? Message);
 
 internal static class Program
@@ -29,7 +29,7 @@ internal static class Program
         if (cli) { AttachConsole(uint.MaxValue); Console.OutputEncoding = Encoding.UTF8; }
         if (args.Any(s => s is "-h" or "--help"))
         {
-            Console.WriteLine("alg-convert <file... | *.ext> [--to jpg] [--tray]");
+            Console.WriteLine("alg-convert <file... | *.ext> [--to jpg] [--tray] [--wheel]");
             return 0;
         }
         try
@@ -69,11 +69,12 @@ internal static class Program
     {
         var files = new List<string>();
         string? target = null;
-        bool tray = false;
+        bool tray = false, wheel = false;
         for (var i = 0; i < args.Length; i++)
         {
             string arg = args[i];
             if (arg == "--tray") { tray = true; continue; }
+            if (arg == "--wheel") { wheel = true; continue; }
             if (arg == "--to")
             {
                 if (++i == args.Length || args[i].Length == 0) throw new ArgumentException("Provide an output format after --to.");
@@ -87,8 +88,9 @@ internal static class Program
             else if (File.Exists(arg)) files.Add(Path.GetFullPath(arg));
             else throw new FileNotFoundException($"No such file: {arg}");
         }
+        if (wheel && target != null) throw new ArgumentException("--wheel cannot be combined with --to.");
         if (target != null && files.Count == 0) throw new ArgumentException("No input files matched.");
-        return new Launch(files.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(), target, tray);
+        return new Launch(files.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(), target, tray, wheel);
     }
 
     static async Task Receive(Dashboard window)

@@ -59,7 +59,7 @@ Section "ALG-CONVERT"
   WriteRegStr HKCU "${Verb}" "" "تحويل بواسطة ALG-CONVERT"
   WriteRegStr HKCU "${Verb}" "Icon" "$INSTDIR\alg-convert.exe,0"
   WriteRegStr HKCU "${Verb}" "MultiSelectModel" "Player"
-  WriteRegStr HKCU "${Verb}\command" "" '"$INSTDIR\alg-convert.exe" "%1"'
+  WriteRegStr HKCU "${Verb}\command" "" '"$INSTDIR\alg-convert.exe" --wheel "%1"'
   CreateShortcut "$SMPROGRAMS\ALG-CONVERT.lnk" "$INSTDIR\alg-convert.exe"
   CreateShortcut "$SENDTO\ALG-CONVERT.lnk" "$INSTDIR\alg-convert.exe"
   SetOutPath "$INSTDIR"
