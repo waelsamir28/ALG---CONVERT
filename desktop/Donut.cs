@@ -49,7 +49,7 @@ internal sealed class Donut : Window, IDisposable
         ShowInTaskbar = ShowActivated = false; Topmost = AllowsTransparency = AllowDrop = true;
         Background = new SolidColorBrush(Color.FromArgb(1,0,0,0)); Content = view;
         PreviewDragEnter += Enter; PreviewDragOver += Over; PreviewDrop += Accept;
-        PreviewMouseMove += ClickMove; PreviewMouseDown += ClickWheel; PreviewKeyDown += KeyDown;
+        PreviewMouseMove += ClickMove; PreviewMouseDown += ClickWheel; PreviewKeyDown += HandleWheelKeyDown;
         Deactivated += (_,_) => {if(clickMode) Dismiss();};
         timer.Tick += Tick;
     }
@@ -155,7 +155,7 @@ internal sealed class Donut : Window, IDisposable
         if (pick != null && paths.Length > 0) open(paths,pick);
         e.Handled = true;
     }
-    void KeyDown(object sender, KeyEventArgs e)
+    void HandleWheelKeyDown(object sender, KeyEventArgs e)
     {
         if (!clickMode || e.Key != Key.Escape) return;
         Dismiss(); e.Handled = true;
