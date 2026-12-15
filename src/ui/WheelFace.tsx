@@ -6,9 +6,10 @@ import { easing, themes, wheelDefaults, wheelGeometry, wheelPalette, type WheelS
 import { emblem, wheelIcons } from '../lib/wheelIcons'
 
 export type RadialAction = {tool: Tool; target?: string; preset?: Preset}
-type Sector = {action: RadialAction; label: string; short: string; icon: string}
+export type WheelItem = {action: RadialAction; label: string; short: string; icon: string}
 const toolLabels: Partial<Record<Tool,string>> = {
-  cutout:'تفريغ', rotate:'تدوير', compress:'ضغط', ocr:'OCR', audio:'صوت', frame:'لقطة', archive:'ZIP', long:'صورة', number:'ترقيم', merge:'دمج PDF',
+  cutout:'تفريغ', rotate:'تدوير', compress:'ضغط', ocr:'OCR', audio:'صوت', frame:'لقطة', archive:'ZIP', long:'صورة', number:'ترقيم', merge:'دمج صور',
+  pdfImages:'استخراج صور', split:'تقسيم PDF',
   upscale:'تكبير', word:'Word', transcribe:'نص صوتي', rename:'تسمية', data:'بيانات', subtitle:'ترجمة', model:'3D',
 }
 
@@ -28,10 +29,16 @@ export function menuItems(types: string[], more: boolean, presets: Preset[], ran
   const ranked = rank ? rank([...new Set(types)],compatible) : compatible
   const formats = prioritized(ranked,profile.formatOrder)
   const pins = presets.filter(p => p.pinned && formats.includes(p.target) && (!p.inputGroup || types.every(ext => group(ext) === p.inputGroup))).slice(0,3)
-  const entries: Sector[] = []
+  const entries: WheelItem[] = []
   if (more || !formats.length) {
-    const actions = prioritized(shortTools.filter(t => known && types.every(ext => targets(ext, t, desktop).length)),profile.actions)
-    for (const tool of actions.slice(0,8)) entries.push({action: {tool}, label: tools[tool].title, short: toolLabels[tool] || tool, icon:tool})
+    const allImages=types.length>0&&types.every(ext=>group(ext)==='image')
+    const allPdfs=types.length>0&&types.every(ext=>ext==='pdf')
+    const smartOrder=allPdfs?['pdfImages','split','merge']:allImages&&types.length>1?['merge']:[]
+    const actions = prioritized(shortTools.filter(t => known && (t!=='merge'||types.length>1) && types.every(ext => targets(ext, t, desktop).length)),[...smartOrder,...profile.actions])
+    for (const tool of actions.slice(0,8)) {
+      const label=tool==='merge'?(allPdfs?'دمج ملفات PDF':'دمج الصور'):tools[tool].title
+      entries.push({action: {tool}, label, short: toolLabels[tool] || label, icon:tool})
+    }
   } else {
     for (const target of formats.filter(t => types.length > 1 || t !== types[0]).slice(0, 8 - pins.length)) {
       const label = target.toUpperCase()
@@ -56,7 +63,7 @@ export function ThemeMark({theme, size = 52, appearance}: {theme: WheelStyle['th
 }
 
 type FaceProps = {
-  appearance: WheelStyle; dark: boolean; items?: Sector[]; more?: boolean; source?: string
+  appearance: WheelStyle; dark: boolean; items?: WheelItem[]; more?: boolean; source?: string
   onChoose?: (action: RadialAction, label: string) => void; toggle?: () => void; preview?: boolean
   progress?: number; operation?: string; compact?: boolean
 }

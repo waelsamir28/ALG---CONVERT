@@ -69,7 +69,7 @@ public:
             DWORD count = 0;
             HRESULT hr = items->GetCount(&count);
             if (FAILED(hr)) return hr;
-            const std::wstring prefix = L"\"" + executable() + L"\"";
+            const std::wstring prefix = L"\"" + executable() + L"\" --wheel";
             auto line = prefix;
             for (DWORD i = 0; i < count; i++) {
                 IShellItem* item = nullptr;

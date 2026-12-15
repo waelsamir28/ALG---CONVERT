@@ -59,6 +59,15 @@ try {
     if ($WithTray) {
         $tray = Start-Process -FilePath $exe -WorkingDirectory $temp -ArgumentList '--tray' -PassThru
         if (!$tray.WaitForInputIdle(30000)) { throw 'Desktop host did not start.' }
+        $contextWheel = Start-Process -FilePath $exe -WorkingDirectory $temp -ArgumentList "--wheel `"$source`"" -PassThru
+        try {
+            if (!$contextWheel.WaitForExit(60000)) {
+                $contextWheel.Kill()
+                throw 'Explorer context-menu request did not complete.'
+            }
+            if ($contextWheel.ExitCode -ne 0) { throw 'Explorer context menu did not open the radial wheel.' }
+        } finally { $contextWheel.Dispose() }
+        Write-Output 'Passed: Explorer Convert request opens the radial wheel without restoring the main window.'
     }
     $text = "تجربة تحويل & ALG-CONVERT <test> $([guid]::NewGuid())"
     [IO.File]::WriteAllText((Join-Path $temp 'ملف نصي.txt'), $text)

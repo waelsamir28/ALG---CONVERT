@@ -1,11 +1,12 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { BoxSelect, Check, Eye, Play, RefreshCw, RotateCcw, SlidersHorizontal, Sparkles, Square } from 'lucide-react'
+import { BoxSelect, Check, Circle, Eye, Grid2X2, Play, RefreshCw, RotateCcw, SlidersHorizontal, Sparkles, Square } from 'lucide-react'
 import { useReducedMotion } from 'framer-motion'
 import type { Preset, Settings } from '../lib/model'
 import { easing, effects, entrances, ranges, shapes, themeKeys, themes, wheelDefaults, wheelGeometry, wheelPalette, type WheelMetric, type WheelStyle } from '../lib/wheel'
 import { Modal, Select, Switch } from './Common'
 import { RingIcon } from './Icons'
 import { menuItems, ThemeMark, WheelFace } from './WheelFace'
+import { GlassMenu } from './GlassMenu'
 
 function Slider({metric, label, suffix, value, change, disabled, replay}: {
   metric: WheelMetric; label: string; suffix: string; value: number; change: (val:number) => void; disabled?: boolean; replay?: () => void
@@ -72,7 +73,14 @@ export function WheelEditor({rank, settings, presets, close, save}: {
   return <Modal className="wheel-editor" title="تخصيص القائمة الدائرية" icon={<RingIcon size={25}/>} onClose={close} footer={controls}>
     <div className="dial-editor-content">
       <section className="dial-options">
-        <h3>ثيم الدائرة</h3>
+        <div className="dial-display-mode">
+          <h3>نمط القائمة السريعة</h3>
+          <div className="dial-choice" role="group" aria-label="نمط القائمة السريعة">
+            <button aria-pressed={draft.mode==='circle'} onClick={()=>{update({mode:'circle'});replay()}}><Circle size={18}/>قائمة دائرية</button>
+            <button aria-pressed={draft.mode==='glass'} onClick={()=>{update({mode:'glass'});replay()}}><Grid2X2 size={18}/>أزرار زجاجية</button>
+          </div>
+        </div>
+        <h3>ثيم القائمة</h3>
         <div className="dial-themes" role="group" aria-label="ثيم الدائرة">
           {themeKeys.map(key => <button key={key} aria-pressed={draft.theme === key} onClick={() => {update({theme:key});replay()}}>
             <ThemeMark theme={key}/><span>{themes[key].name}</span>
@@ -84,16 +92,29 @@ export function WheelEditor({rank, settings, presets, close, save}: {
           <button aria-pressed={tab==='motion'} onClick={() => setTab('motion')}><Sparkles size={17}/>الحركة والسرعة</button>
         </div>
         {tab === 'shape' ? <div className="dial-panel" key="shape">
-          <div className="dial-choice" role="group" aria-label="شكل القطاعات">
-            {(Object.keys(shapes) as WheelStyle['shape'][]).map(shape => <button key={shape} aria-pressed={shape===draft.shape} onClick={() => update({shape})}>
-              <ShapeIcon shape={shape}/>{shapes[shape]}
-            </button>)}
-          </div>
-          <div className="dial-grid">
-            {metric('size','حجم الدائرة',' px')}{metric('thickness','سماكة الحلقة','%')}
-            {metric('rounding','استدارة الزوايا','%')}{metric('gap','تباعد القطاعات',' px')}
-            {metric('bend',draft.shape === 'tiles' ? 'ميل المربعات' : 'انحناء القطاعات','°')}{metric('angle','زاوية البداية','°')}
-          </div>
+          {draft.mode==='circle'?<>
+            <div className="dial-choice" role="group" aria-label="شكل القطاعات">
+              {(Object.keys(shapes) as WheelStyle['shape'][]).map(shape => <button key={shape} aria-pressed={shape===draft.shape} onClick={() => update({shape})}>
+                <ShapeIcon shape={shape}/>{shapes[shape]}
+              </button>)}
+            </div>
+            <div className="dial-grid">
+              {metric('size','حجم الدائرة',' px')}{metric('thickness','سماكة الحلقة','%')}
+              {metric('rounding','استدارة الزوايا','%')}{metric('gap','تباعد القطاعات',' px')}
+              {metric('bend',draft.shape === 'tiles' ? 'ميل المربعات' : 'انحناء القطاعات','°')}{metric('angle','زاوية البداية','°')}
+            </div>
+          </>:<>
+            <div className="dial-choice glass-shape-choice" role="group" aria-label="شكل الأزرار الزجاجية">
+              <button aria-pressed={draft.buttonShape==='rounded'} onClick={()=>update({buttonShape:'rounded'})}><BoxSelect size={20}/>حواف ناعمة</button>
+              <button aria-pressed={draft.buttonShape==='pill'} onClick={()=>update({buttonShape:'pill'})}><Circle size={20}/>كبسولة</button>
+              <button aria-pressed={draft.buttonShape==='square'} onClick={()=>update({buttonShape:'square'})}><Square size={19}/>مربّع</button>
+            </div>
+            <div className="dial-grid">
+              {metric('size','عرض القائمة',' px')}{metric('buttonHeight','ارتفاع الزر',' px')}
+              {metric('gap','المسافة بين الأزرار',' px')}
+              <label className="field">عدد الأعمدة<Select label="عدد الأعمدة" value={String(draft.columns)} options={{1:'عمود واحد',2:'عمودان',3:'3 أعمدة',4:'4 أعمدة'}} onChange={columns=>update({columns:+columns})}/></label>
+            </div>
+          </>}
         </div> : <div className="dial-panel" key="motion">
           <div className="dial-grid motion-grid">
             <label className="field">حركة الظهور<Select label="حركة الظهور" value={draft.entrance} options={entrances}
@@ -120,9 +141,12 @@ export function WheelEditor({rank, settings, presets, close, save}: {
         </div>
         <div className="preview-stage">
           <div className="preview-dial">
-            <WheelFace key={sequence} preview appearance={draft} dark={settings.dark} more={more} source="PNG" items={menuItems(['png'],more,presets,rank,settings.wheelProfiles)}
-              toggle={() => {setMore(!more);replay()}} onChoose={(_, label) => demo(label)}
-              progress={simulation ? percent : undefined} operation={simulation?.label.slice(0,13)}/>
+            {draft.mode==='circle'
+              ? <WheelFace key={sequence} preview appearance={draft} dark={settings.dark} more={more} source="PNG" items={menuItems(['png'],more,presets,rank,settings.wheelProfiles)}
+                  toggle={() => {setMore(!more);replay()}} onChoose={(_, label) => demo(label)}
+                  progress={simulation ? percent : undefined} operation={simulation?.label.slice(0,13)}/>
+              : <GlassMenu key={sequence} preview appearance={draft} dark={settings.dark} more={more} source="PNG" items={menuItems(['png'],more,presets,rank,settings.wheelProfiles)}
+                  onChoose={(_,label)=>demo(label)} progress={simulation?percent:undefined} operation={simulation?.label.slice(0,18)}/>}
           </div>
         </div>
         <div className="dial-preview-actions">

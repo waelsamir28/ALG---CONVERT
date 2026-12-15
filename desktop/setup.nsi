@@ -6,7 +6,7 @@ OutFile "..\artifacts\ALG-CONVERT-Setup-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\ALG-CONVERT"
 ShowInstDetails show
 ShowUninstDetails show
-!define Version "2.1.0"
+!define Version "2.2.0"
 BrandingText "ALG-CONVERT ${Version}"
 VIProductVersion "${Version}.0"
 VIAddVersionKey "ProductName" "ALG-CONVERT"
@@ -59,7 +59,7 @@ Section "ALG-CONVERT"
   WriteRegStr HKCU "${Verb}" "" "تحويل بواسطة ALG-CONVERT"
   WriteRegStr HKCU "${Verb}" "Icon" "$INSTDIR\alg-convert.exe,0"
   WriteRegStr HKCU "${Verb}" "MultiSelectModel" "Player"
-  WriteRegStr HKCU "${Verb}\command" "" '"$INSTDIR\alg-convert.exe" "%1"'
+  WriteRegStr HKCU "${Verb}\command" "" '"$INSTDIR\alg-convert.exe" --wheel "%1"'
   CreateShortcut "$SMPROGRAMS\ALG-CONVERT.lnk" "$INSTDIR\alg-convert.exe"
   CreateShortcut "$SENDTO\ALG-CONVERT.lnk" "$INSTDIR\alg-convert.exe"
   SetOutPath "$INSTDIR"

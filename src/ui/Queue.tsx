@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Columns2, ArrowDown, ArrowLeft, ArrowUp, Check, Download, FilePlus2, FolderOpen, Images, Loader2, Pause, Play, Plus, RefreshCw, X } from 'lucide-react'
+import { Columns2, ArrowDown, ArrowLeft, ArrowUp, Check, Download, FilePlus2, FolderOpen, GripVertical, Images, Loader2, Pause, Play, Plus, RefreshCw, X } from 'lucide-react'
 import { Modal, IconButton, Select } from './Common'
 import { FileGlyph, ToolIcon } from './Icons'
 import { WheelFace } from './WheelFace'
 import { Comparison } from './Comparison'
 import { OptionsForm } from './Options'
 import { PdfImagePicker, type PdfImageScanStatus } from './PdfImagePicker'
+import { PdfPagePicker } from './PdfPagePicker'
+import { ImageMergePreview } from './ImageMergePreview'
 import { extension, group, newJob, targets, common } from '../lib/formats'
 import { message, sizeLabel, toolDefaults, tools, type Options, type SourceFile, type Job, type Preset, type RecordItem, type Settings, type Tool } from '../lib/model'
 import { runBatch } from '../lib/batch'
@@ -37,6 +39,8 @@ export function Queue({session, settings, presets, close, choose, mergeImages, f
   const [paused, setPaused] = useState(false)
   const [zipping, setZipping] = useState(false)
   const [pdfImageStatus,setPdfImageStatus]=useState<PdfImageScanStatus>({loading:false,available:0,selected:0,failed:false})
+  const [dragIndex,setDragIndex]=useState<number>()
+  const [overIndex,setOverIndex]=useState<number>()
   const reportPdfImageScan=useCallback((status:PdfImageScanStatus)=>setPdfImageStatus(status),[])
   const count = useRef(files.length)
   const recoveryWarned = useRef(false)
@@ -108,8 +112,26 @@ export function Queue({session, settings, presets, close, choose, mergeImages, f
     }))
   }
   function move(from: number, to: number) {
+    if(from===to||from<0||to<0||from>=jobs.length||to>=jobs.length)return
     const list = [...jobs]
     list.splice(to, 0, list.splice(from,1)[0]); setJobs(list)
+  }
+  function beginReorder(event:React.DragEvent<HTMLButtonElement>,index:number){
+    if(working)return
+    setDragIndex(index);setOverIndex(index)
+    event.dataTransfer.effectAllowed='move'
+    event.dataTransfer.setData('application/x-alg-convert-reorder',String(index))
+  }
+  function acceptReorder(event:React.DragEvent<HTMLDivElement>,index:number){
+    if(!event.dataTransfer.types.includes('application/x-alg-convert-reorder'))return
+    event.preventDefault();setOverIndex(index)
+  }
+  function dropReorder(event:React.DragEvent<HTMLDivElement>,index:number){
+    if(!event.dataTransfer.types.includes('application/x-alg-convert-reorder'))return
+    event.preventDefault()
+    const from=Number(event.dataTransfer.getData('application/x-alg-convert-reorder'))
+    if(Number.isInteger(from))move(from,index)
+    setDragIndex(undefined);setOverIndex(undefined)
   }
   const run = async () => {
     if (tool === 'rename' && !opts.name.trim()) return notify('أدخل اسمًا جديدًا للملف.')
@@ -172,7 +194,8 @@ export function Queue({session, settings, presets, close, choose, mergeImages, f
       <div className="queue-list">
         {jobs.map((job,i) => {
           const formats = targets(extension(job.file.name), tool, desktop)
-          return <div className="queue-item" key={job.id}>
+          return <div className={'queue-item'+(dragIndex===i?' is-reorder-source':'')+(overIndex===i&&dragIndex!==undefined&&dragIndex!==i?' is-reorder-target':'')} key={job.id}
+            onDragOver={event=>acceptReorder(event,i)} onDrop={event=>dropReorder(event,i)}>
             <div className="file-info"><FileGlyph size={36} ext={extension(job.file.name)}/>
               <div><bdi className="filename" title={job.file.name}>{job.file.name}</bdi>
                 <span className="queue-sub latin" dir="ltr">{sizeLabel(job.file.size)}{job.result && !merged ? ` / ${sizeLabel(job.result.bytes)}` : ''}</span>
@@ -182,6 +205,8 @@ export function Queue({session, settings, presets, close, choose, mergeImages, f
               {!merged && <IconButton label={job.result?.path ? 'فتح موقع الملف' : 'حفظ الناتج'} onClick={() => get([job.result!])}>{job.result?.path ? <FolderOpen size={17}/> : <Download size={17}/>}</IconButton>}
             </div> : job.status === 'working' ? <span className="processing"><progress max={100} value={job.progress}/><bdi>{job.progress}%</bdi></span> : <>
               {merged && formats.length > 0 && <div className="reorder">
+                <button type="button" className="drag-handle" title="اسحب لإعادة ترتيب الملفات" aria-label="اسحب لإعادة الترتيب" draggable={!working}
+                  onDragStart={event=>beginReorder(event,i)} onDragEnd={()=>{setDragIndex(undefined);setOverIndex(undefined)}}><GripVertical size={16}/></button>
                 <IconButton label="تحريك لأعلى" disabled={working || !i} onClick={() => move(i,i-1)}><ArrowUp size={16}/></IconButton>
                 <IconButton label="تحريك لأسفل" disabled={working || i === jobs.length-1} onClick={() => move(i,i+1)}><ArrowDown size={16}/></IconButton>
               </div>}
@@ -200,7 +225,7 @@ export function Queue({session, settings, presets, close, choose, mergeImages, f
       {!!hint && <p className={failed.length ? 'job-error mt-3' : 'success mt-3'}>{hint}</p>}
       {valid.length > 0 && !working && <>
         <div className="queue-choices">
-          {choices.length > 1 && (valid.length > 1 || tool === 'archive') && <label className="field">{merged ? 'صيغة الناتج' : 'تحويل الكل إلى'}<Select value={current} options={choices} placeholder="صيغ متعددة" label="تحويل الكل إلى" onChange={to => { setPresetId(''); setTarget(to) }}/></label>}
+          {choices.length > 1 && (valid.length > 1 || tool === 'archive') && <label className="field">{merged ? 'صيغة الناتج' : 'تحويل الكل إلى'}<Select value={current} options={choices} placeholder="صيغ متعددة" label={merged?'صيغة الناتج':'تحويل الكل إلى'} onChange={to => { setPresetId(''); setTarget(to) }}/></label>}
           {tool === 'convert' && !!showPreset.length && <label className="field">القالب<Select value={presetId} options={{'':'إعدادات مخصصة',...Object.fromEntries(showPreset.map(p => [p.id,p.title]))}} label="القالب" onChange={selectPreset}/></label>}
         </div>
         {desktop && types.some(t => !targets(t,tool).includes(current)) && types.some(t => group(t) === 'document')
@@ -209,7 +234,9 @@ export function Queue({session, settings, presets, close, choose, mergeImages, f
         {types.includes('pdf') && group(current) === 'image' && <p className="queue-tip">ستُحفظ الصفحات في صورة واحدة طويلة.</p>}
         {tool==='pdfImages'&&<PdfImagePicker files={jobs.filter(job=>extension(job.file.name)==='pdf').map(job=>job.file)} selected={opts.imageSelection}
           onChange={imageSelection=>setOpts(previous=>({...previous,imageSelection}))} onStatus={reportPdfImageScan}/>}
+        {tool==='split'&&<PdfPagePicker file={valid[0].file} value={opts.pages} onChange={pages=>setOpts(previous=>({...previous,pages}))}/>}
         {tool!=='pdfImages'&&<OptionsForm value={opts} change={setOpts} tool={tool} types={types} target={current || valid[0].target} file={valid[0].file}/>}
+        {imageMerge&&<ImageMergePreview files={valid.map(job=>job.file)} options={opts} target={current||valid[0].target}/>}
       </>}
       {result.length === 1 && result[0].path
         ? <p className="queue-tip">تم الحفظ في: <bdi dir="ltr" className="break-all">{result[0].path}</bdi></p>

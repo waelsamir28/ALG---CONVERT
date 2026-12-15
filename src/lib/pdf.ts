@@ -3,7 +3,7 @@ import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import { createWorker } from 'tesseract.js'
 import { zipSync } from 'fflate'
 import type { Tool, Options, InputFile, SourceFile } from './model'
-import { baseName, contentType, extension, sanitize } from './formats'
+import { baseName, contentType, extension, group, sanitize } from './formats'
 import { blobOf, canvas, canvasBlob, engineRoot, load, processImage, type Progress } from './processing'
 
 const lib = () => load<typeof import('pdf-lib')>('pdf-lib.js')
@@ -232,12 +232,150 @@ export async function pdfPicture(file: File, to: string, opts: Options, progress
   } finally { await pdf.destroy() }
 }
 
+type MergeRaster={bitmap:ImageBitmap;bytes:Uint8Array}
+function mergeGrid(count:number,landscape:boolean){
+  if(landscape){
+    if(count===2)return {columns:2,rows:1}
+    if(count===4)return {columns:2,rows:2}
+    if(count===6)return {columns:3,rows:2}
+    return {columns:4,rows:2}
+  }
+  if(count===2)return {columns:1,rows:2}
+  if(count===4)return {columns:2,rows:2}
+  if(count===6)return {columns:2,rows:3}
+  return {columns:2,rows:4}
+}
+function imageFit(bitmap:ImageBitmap,boxWidth:number,boxHeight:number){
+  const scale=Math.min(boxWidth/bitmap.width,boxHeight/bitmap.height)
+  const width=bitmap.width*scale,height=bitmap.height*scale
+  return {width,height}
+}
+async function mergeRasters(files:InputFile[],opts:Options,progress:Progress,signal?:AbortSignal){
+  const images:MergeRaster[]=[]
+  for(const [index,file] of files.entries()){
+    signal?.throwIfAborted()
+    const blob=await processImage(file,'png',opts,false,value=>progress(5+35*(index+value/100)/files.length),signal)
+    const [bitmap,bytes]=await Promise.all([createImageBitmap(blob),blob.arrayBuffer()])
+    images.push({bitmap,bytes:new Uint8Array(bytes)})
+  }
+  return images
+}
+function drawFit(ctx:CanvasRenderingContext2D,bitmap:ImageBitmap,x:number,y:number,width:number,height:number){
+  const fit=imageFit(bitmap,width,height)
+  ctx.drawImage(bitmap,x+(width-fit.width)/2,y+(height-fit.height)/2,fit.width,fit.height)
+}
+async function stripCanvas(images:MergeRaster[],opts:Options,orientation:'horizontal'|'vertical',progress:Progress,signal?:AbortSignal){
+  const margin=Math.round(Math.max(0,Math.min(30,opts.mergeMargin||0))*96/25.4)
+  const gap=Math.round(margin*.6)
+  const widths=images.map(image=>image.bitmap.width),heights=images.map(image=>image.bitmap.height)
+  const width=orientation==='horizontal'?widths.reduce((a,b)=>a+b,0)+gap*(images.length-1)+2*margin:Math.max(...widths)+2*margin
+  const height=orientation==='vertical'?heights.reduce((a,b)=>a+b,0)+gap*(images.length-1)+2*margin:Math.max(...heights)+2*margin
+  const output=canvas(width,height),ctx=output.getContext('2d')!
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height)
+  let cursor=orientation==='horizontal'?margin:margin
+  for(const [index,image] of images.entries()){
+    signal?.throwIfAborted()
+    if(orientation==='horizontal'){
+      const x=cursor,y=margin+(height-2*margin-image.bitmap.height)/2
+      ctx.drawImage(image.bitmap,x,y)
+      cursor+=image.bitmap.width+gap
+    }else{
+      const x=margin+(width-2*margin-image.bitmap.width)/2,y=cursor
+      ctx.drawImage(image.bitmap,x,y)
+      cursor+=image.bitmap.height+gap
+    }
+    progress(40+55*(index+1)/images.length)
+    if(index===images.length-1)signal?.throwIfAborted()
+  }
+  return output
+}
+async function canvasAsPDF(output:HTMLCanvasElement){
+  const {PDFDocument}=await lib(),doc=await PDFDocument.create()
+  const image=await doc.embedPng(await (await canvasBlob(output)).arrayBuffer())
+  const width=image.width*72/96,height=image.height*72/96
+  doc.addPage([width,height]).drawImage(image,{x:0,y:0,width,height})
+  return blobOf(await doc.save())
+}
+async function a4MergePDF(images:MergeRaster[],opts:Options,progress:Progress,signal?:AbortSignal){
+  const {PDFDocument}=await lib(),doc=await PDFDocument.create()
+  const landscape=opts.pageLayout==='a4-landscape'
+  const pageWidth=landscape?841.89:595.28,pageHeight=landscape?595.28:841.89
+  const margin=Math.max(0,Math.min(30,opts.mergeMargin||0))*72/25.4
+  const gap=Math.min(18,margin*.6),count=opts.mergeCount||2
+  const {columns,rows}=mergeGrid(count,landscape)
+  const cellWidth=(pageWidth-2*margin-gap*(columns-1))/columns
+  const cellHeight=(pageHeight-2*margin-gap*(rows-1))/rows
+  const embedded=await Promise.all(images.map(image=>doc.embedPng(image.bytes)))
+  const pageTotal=Math.ceil(images.length/count)
+  for(let pageIndex=0;pageIndex<pageTotal;pageIndex++){
+    signal?.throwIfAborted()
+    const page=doc.addPage([pageWidth,pageHeight])
+    const batch=images.slice(pageIndex*count,(pageIndex+1)*count)
+    for(const [position,image] of batch.entries()){
+      const column=position%columns,row=Math.floor(position/columns)
+      const boxX=margin+column*(cellWidth+gap)
+      const boxTop=margin+row*(cellHeight+gap)
+      const fit=imageFit(image.bitmap,cellWidth,cellHeight)
+      page.drawImage(embedded[pageIndex*count+position],{
+        x:boxX+(cellWidth-fit.width)/2,
+        y:pageHeight-boxTop-cellHeight+(cellHeight-fit.height)/2,
+        width:fit.width,height:fit.height,
+      })
+    }
+    progress(40+55*(pageIndex+1)/pageTotal)
+  }
+  return blobOf(await doc.save())
+}
+async function a4MergeImage(images:MergeRaster[],to:string,opts:Options,progress:Progress,signal?:AbortSignal){
+  const landscape=opts.pageLayout==='a4-landscape',dpi=150
+  const pageWidth=Math.round((landscape?297:210)*dpi/25.4),pageHeight=Math.round((landscape?210:297)*dpi/25.4)
+  const count=opts.mergeCount||2,pageTotal=Math.ceil(images.length/count),separator=16
+  const totalHeight=pageHeight*pageTotal+separator*Math.max(0,pageTotal-1)
+  if(totalHeight>32767||pageWidth*totalHeight>96000000)throw new Error('صورة الطباعة طويلة جدًا. اختر PDF أو قلّل عدد الصور في هذه الدفعة.')
+  const output=canvas(pageWidth,totalHeight),ctx=output.getContext('2d')!
+  ctx.fillStyle='#e8edf4';ctx.fillRect(0,0,pageWidth,totalHeight)
+  const margin=Math.round(Math.max(0,Math.min(30,opts.mergeMargin||0))*dpi/25.4)
+  const gap=Math.min(40,Math.round(margin*.6)),{columns,rows}=mergeGrid(count,landscape)
+  const cellWidth=(pageWidth-2*margin-gap*(columns-1))/columns
+  const cellHeight=(pageHeight-2*margin-gap*(rows-1))/rows
+  for(let pageIndex=0;pageIndex<pageTotal;pageIndex++){
+    signal?.throwIfAborted()
+    const top=pageIndex*(pageHeight+separator)
+    ctx.fillStyle='#fff';ctx.fillRect(0,top,pageWidth,pageHeight)
+    const batch=images.slice(pageIndex*count,(pageIndex+1)*count)
+    for(const [position,image] of batch.entries()){
+      const column=position%columns,row=Math.floor(position/columns)
+      const x=margin+column*(cellWidth+gap),y=top+margin+row*(cellHeight+gap)
+      drawFit(ctx,image.bitmap,x,y,cellWidth,cellHeight)
+    }
+    progress(40+55*(pageIndex+1)/pageTotal)
+  }
+  const outputBlob=await canvasBlob(output,contentType(to),opts.quality)
+  output.width=0;output.height=0
+  return outputBlob
+}
+async function mergedImageOutput(files:InputFile[],to:string,opts:Options,progress:Progress,signal?:AbortSignal){
+  const images=await mergeRasters(files,opts,progress,signal)
+  try{
+    if(opts.mergeLayout==='a4'){
+      if(to==='pdf')return await a4MergePDF(images,opts,progress,signal)
+      return await a4MergeImage(images,to,opts,progress,signal)
+    }
+    const orientation=opts.mergeLayout==='horizontal'?'horizontal':'vertical'
+    const output=await stripCanvas(images,opts,orientation,progress,signal)
+    if(to==='pdf')return await canvasAsPDF(output)
+    const blob=await canvasBlob(output,contentType(to),opts.quality)
+    output.width=0;output.height=0
+    return blob
+  }finally{images.forEach(image=>image.bitmap.close())}
+}
+
 async function imagePage(doc: PDFDocument, file: InputFile, opts: Options, signal?: AbortSignal) {
   const blob = await processImage(file, 'jpg', opts, false, () => {}, signal)
   const image = await doc.embedJpg(await blob.arrayBuffer())
   if(opts.pageLayout==='a4-portrait'||opts.pageLayout==='a4-landscape'){
     const portrait=opts.pageLayout==='a4-portrait'
-    const pageWidth=portrait?595.28:841.89,pageHeight=portrait?841.89:595.28,margin=32
+    const pageWidth=portrait?595.28:841.89,pageHeight=portrait?841.89:595.28,margin=Math.max(0,Math.min(30,opts.mergeMargin||0))*72/25.4
     const ratio=Math.min((pageWidth-margin*2)/image.width,(pageHeight-margin*2)/image.height)
     const width=image.width*ratio,height=image.height*ratio
     doc.addPage([pageWidth,pageHeight]).drawImage(image,{x:(pageWidth-width)/2,y:(pageHeight-height)/2,width,height})
@@ -269,7 +407,7 @@ async function decorate(doc: PDFDocument, tool: Tool, text: string) {
     }
   }
 }
-export async function modifyPDF(files: InputFile[], tool: Tool, opts: Options, progress: Progress, signal?: AbortSignal) {
+export async function modifyPDF(files: InputFile[], tool: Tool, opts: Options, progress: Progress, signal?: AbortSignal, to='pdf') {
   if(tool==='split'){
     const {PDFDocument}=await lib()
     const source=await PDFDocument.load(await files[0].arrayBuffer(),{updateMetadata:false})
@@ -298,6 +436,8 @@ export async function modifyPDF(files: InputFile[], tool: Tool, opts: Options, p
       return blobOf(output)
     } finally { engine.terminate() }
   }
+  if(tool==='merge'&&files.length&&files.every(file=>group(extension(file.name))==='image')&&(opts.mergeLayout!=='individual'||to!=='pdf'))
+    return mergedImageOutput(files,to,opts,progress,signal)
   const {PDFDocument} = await lib()
   let result = await PDFDocument.create()
   for (const [i, file] of files.entries()) {

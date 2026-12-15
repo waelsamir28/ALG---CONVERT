@@ -2,6 +2,14 @@
 
 محول محلي بواجهة عربية من اليمين إلى اليسار وخط Cairo. المطور والدعم الفني: م/ وائل الجمال، 01222355769.
 
+## الإصدار 2.2.0
+
+يضيف هذا الإصدار:
+
+- قائمة زجاجية سريعة قابلة للتخصيص في الويب وWindows، مع ضبط شكل الأزرار وحجمها وعدد الأعمدة وتأثير المرور. يفتح خيار «تحويل بواسطة ALG-CONVERT» في قائمة النقر بالزر الأيمن دائرة التحويل مباشرةً بدل نافذة البرنامج الرئيسية.
+- دمج الصور أفقيًا أو رأسيًا، أو توزيع 2 أو 4 أو 6 أو 8 صور في صفحات A4 طولية أو عرضية. يمكن ضبط الهوامش، ترتيب الصور، ومعاينة الصفحات قبل الحفظ كـ PDF أو صورة.
+- معاينة صفحات PDF وتحديد الصفحات المراد تقسيمها إلى ملفات مستقلة داخل ZIP.
+
 ## الإصدار 2.1.0
 
 يضيف هذا الإصدار:
@@ -36,12 +44,12 @@
 يستخدم المثبّت ترويسة رسومية جديدة تمتد بعرض نافذة التثبيت كاملة، مع نسخة معكوسة للعربية حتى تبقى مساحة عنوان الصفحة واضحة. تعرض شاشة الترحيب أيضًا تلميحًا قصيرًا: اضغط `Ctrl` أثناء سحب ملف من مستكشف الملفات لإظهار الدائرة. **English:** The redesigned installer header spans the full wizard width and has a mirrored RTL version that keeps the page title readable. The welcome page also explains: hold `Ctrl` while dragging a file in File Explorer to show the radial menu.
 
 1. استخدم «اختيار الملفات» أو السهم لاختيار مجلد أو رابط. حدّد الصيغ وخيارات التحويل، ثم ابدأ المعالجة. يمكن اختيار صيغة مشتركة لمجموعة متوافقة. الخطأ في ملف مستقل لا يلغي بقية التحويلات.
-2. **لإظهار دائرة التحويل في Windows:** شغّل التطبيق واتركه مفتوحًا أو في شريط النظام. من Explorer ابدأ سحب ملف، واضغط باستمرار على `Ctrl` أثناء تحريكه؛ تظهر الدائرة حول المؤشر. أبقِ زر الفأرة مضغوطًا وأفلت الملف فوق صيغة الإخراج المطلوبة. اضغط `Tab` أثناء السحب للتبديل إلى الأدوات، أو `Esc` للإلغاء. يمكن تغيير الاختصار إلى `Alt` أو `Shift` من «الإعدادات» ← «مفتاح الاختصار»، والتأكد من تفعيل «القائمة الدائرية». زر «تجربة الدائرة» يعرض معاينة دون تحويل ملف. إغلاق النافذة يترك التطبيق في شريط النظام افتراضيًا؛ لإنهائه اختر «خروج» من أيقونته.
+2. **لإظهار دائرة التحويل في Windows:** شغّل التطبيق واتركه مفتوحًا أو في شريط النظام. من Explorer ابدأ سحب ملف، واضغط باستمرار على `Ctrl` أثناء تحريكه؛ تظهر الدائرة حول المؤشر. أبقِ زر الفأرة مضغوطًا وأفلت الملف فوق صيغة الإخراج المطلوبة. اضغط `Tab` أثناء السحب للتبديل إلى الأدوات، أو `Esc` للإلغاء. ويمكنك بدلًا من ذلك النقر بالزر الأيمن على الملف ثم اختيار «تحويل بواسطة ALG-CONVERT»؛ ستظهر الدائرة مباشرةً من دون فتح نافذة البرنامج الرئيسية، ثم انقر الصيغة المطلوبة. يمكن تغيير اختصار السحب إلى `Alt` أو `Shift` من «الإعدادات» ← «مفتاح الاختصار». زر «تجربة الدائرة» يعرض معاينة دون تحويل ملف. إغلاق النافذة يترك التطبيق في شريط النظام افتراضيًا؛ لإنهائه اختر «خروج» من أيقونته.
 3. الحفظ في Windows بجانب المصدر أو في مجلد الإعدادات. يضاف رقم عند تكرار الاسم. لا يحل الناتج محل الأصل إلا إذا تم تفعيل الاستبدال وتطابق المسار والامتداد ولم يتغير المصدر. الكتابة إلى ملف مؤقت تسبق استبدال الأصل. لا يُحذف المصدر عند التحويل إلى امتداد آخر.
 4. لمراقبة مجلد، اختر مجلدًا مخصصًا وصيغة إخراج. المراقبة غير متداخلة وتشمل الملفات الجديدة فقط. بعد نجاح الكتابة في `Converted` ينقل البرنامج المصدر إلى `Archive`. لا تستخدم مجلدًا يحوي أصولًا غير منسوخة احتياطيًا قبل تجربة الإعداد على عينات. إيقاف المراقبة لا يمس الملفات.
 5. الإعدادات والسجل ومحركات Windows الإضافية تخص المستخدم وتُحفظ في `%LOCALAPPDATA%\ALG-CONVERT`. يمسح أمر «مسح السجل» السجلات ولا يزيل النتائج المحفوظة خارج التطبيق. يبدأ السجل فارغًا ويعرض التحويلات الناجحة الفعلية فقط عند تفعيل حفظ السجل.
 
-**English — Show the radial conversion menu in Windows:** Keep ALG-CONVERT running (it can stay in the system tray). In File Explorer, start dragging a file and hold `Ctrl` while moving it; the wheel appears around the pointer. Keep the mouse button held and drop the file on the desired output format. Press `Tab` to switch to tools or `Esc` to cancel. You can change the shortcut to `Alt` or `Shift` in Settings and make sure the radial menu is enabled. “Try the wheel” only previews the menu. Closing the window leaves the app in the tray by default; choose “Exit” from its tray icon to quit.
+**English — Show the radial conversion menu in Windows:** Keep ALG-CONVERT running (it can stay in the system tray). In File Explorer, start dragging a file and hold `Ctrl` while moving it; the wheel appears around the pointer. Keep the mouse button held and drop the file on the desired output format. Alternatively, right-click a file and choose “Convert with ALG-CONVERT” to open the wheel directly without restoring the main window; click an output format to convert. Press `Tab` to switch to tools or `Esc` to cancel. You can change the shortcut to `Alt` or `Shift` in Settings and make sure the radial menu is enabled. “Try the wheel” only previews the menu. Closing the window leaves the app in the tray by default; choose “Exit” from its tray icon to quit.
 
 ## التحقق من التنزيل والتحديث | Download integrity and updates
 
