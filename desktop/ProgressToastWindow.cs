@@ -127,8 +127,8 @@ internal sealed class ProgressToastWindow : Window
         var muted=new SolidColorBrush(dark?Color.FromRgb(175,191,216):Color.FromRgb(93,108,132));
         var tint=Color.FromArgb((byte)(dark?48:28),accent.R,accent.G,accent.B);
         surface.Background=new LinearGradientBrush(
-            Color.FromArgb((byte)(dark?246:248),dark?Color.FromRgb(23,35,55):Colors.White),
-            Color.FromArgb((byte)(dark?240:243),dark?Color.FromRgb(16,25,42):Color.FromRgb(242,247,255)),
+            WithAlpha(dark?Color.FromRgb(23,35,55):Colors.White,(byte)(dark?246:248)),
+            WithAlpha(dark?Color.FromRgb(16,25,42):Color.FromRgb(242,247,255),(byte)(dark?240:243)),
             new Point(0,0),new Point(1,1));
         surface.BorderBrush=new SolidColorBrush(Color.FromArgb(100,accent.R,accent.G,accent.B));
         surface.Effect=new DropShadowEffect {Color=accent,BlurRadius=28,ShadowDepth=8,Opacity=.23};
@@ -196,6 +196,7 @@ internal sealed class ProgressToastWindow : Window
     }
 
     static int ReadPercent(JsonElement data)=>data.TryGetProperty("percent",out var value)&&value.TryGetInt32(out var percent)?Math.Clamp(percent,0,100):0;
+    static Color WithAlpha(Color color,byte alpha)=>Color.FromArgb(alpha,color.R,color.G,color.B);
     static Color ReadAccent(string? value)
     {
         try {if(ColorConverter.ConvertFromString(value??"") is Color color)return color;}
