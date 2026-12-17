@@ -19,7 +19,7 @@ page.on('request', req => {
 })
 const click = name => page.getByRole('button', {name,exact:true}).last().click()
 const navigate = async name => {
-  const menu = page.getByRole('button',{name:/^(فتح|إغلاق) قائمة التنقل$/})
+  const menu=page.locator('.topbar .mobile-menu')
   if(await menu.getAttribute('aria-expanded')!=='true')await menu.click()
   await page.getByRole('button',{name,exact:true}).click()
 }
@@ -54,11 +54,11 @@ try {
   assert.equal(await page.locator('.magic-theme-option').count(),6)
   await click('زمردي')
   await page.waitForFunction(()=>document.documentElement.dataset.palette==='emerald')
-  await page.getByRole('button',{name:'فتح قائمة التنقل'}).click()
-  assert.equal(await page.getByRole('button',{name:'إغلاق قائمة التنقل'}).getAttribute('aria-expanded'),'true')
+  await page.locator('.topbar .mobile-menu').click()
+  assert.equal(await page.locator('.topbar .mobile-menu').getAttribute('aria-expanded'),'true')
   assert.ok(await page.locator('.app-sidebar').evaluate(el=>el.classList.contains('sidebar-open')))
   await page.keyboard.press('Escape')
-  assert.equal(await page.getByRole('button',{name:'فتح قائمة التنقل'}).getAttribute('aria-expanded'),'false')
+  assert.equal(await page.locator('.topbar .mobile-menu').getAttribute('aria-expanded'),'false')
   await navigate('الإعدادات')
   const sidebarMotion=page.getByRole('switch',{name:'تفعيل حركات القائمة الجانبية'})
   await sidebarMotion.click()
@@ -452,7 +452,7 @@ try {
     dt.items.add(new File([await (await fetch('./art/alg.png')).blob()], 'drag.png', {type:'image/png'}))
     return dt
   })
-  // Hold the worker request briefly so a fast conversion's live meter is observable.
+  // Hold the worker request briefly so a fast conversion's progress notice is observable.
   await page.route('**/convert.worker.js', async route => {
     await new Promise(resolve => setTimeout(resolve,450))
     await route.continue()
@@ -464,6 +464,8 @@ try {
     await notice.waitFor()
     assert.equal(await notice.locator('.progress-toast-file').textContent(),'drag.png')
     assert.equal(await notice.locator('.progress-toast-target').textContent(),'JPG')
+    const bounds=await notice.boundingBox()
+    assert.ok(bounds&&bounds.x>=0&&bounds.x+bounds.width<=1350,'progress notice must stay inside the viewport')
     const progress=notice.getByRole('progressbar')
     assert.equal(await progress.getAttribute('aria-valuemin'),'0')
     assert.ok(Number(await progress.getAttribute('aria-valuenow'))<=100)

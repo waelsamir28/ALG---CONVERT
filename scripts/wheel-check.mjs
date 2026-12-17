@@ -4,6 +4,11 @@ export async function checkWheel(page) {
   const editor = page.locator('.wheel-editor')
   const button = (name, parent = editor) => parent.getByRole('button', {name,exact:true})
   const click = name => button(name).click()
+  const navigate = async name => {
+    const menu=page.locator('.topbar .mobile-menu')
+    if(await menu.getAttribute('aria-expanded')!=='true')await menu.click()
+    await page.getByRole('button',{name,exact:true}).click()
+  }
   const slide = (label, value) => editor.getByRole('slider',{name:label,exact:true}).fill(String(value))
   const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('alg.preferences')))
   const face = editor.locator('.wheel-face')
@@ -108,7 +113,7 @@ export async function checkWheel(page) {
   await page.keyboard.press('Escape')
   await page.evaluate(value=>localStorage.setItem('alg.preferences',JSON.stringify(value)),after)
   await page.reload()
-  await button('الإعدادات',page).click()
+  await navigate('الإعدادات')
   await page.locator('.wheel-preference').click()
   await page.setViewportSize({width:390,height:844})
   assert.equal(await editor.evaluate(el => el.scrollWidth <= el.clientWidth),true)
@@ -119,7 +124,7 @@ export async function checkWheel(page) {
   await page.emulateMedia({reducedMotion:'no-preference'})
   await click('إلغاء')
   await page.setViewportSize({width:1350,height:820})
-  await button('الرئيسية',page).click()
+  await navigate('الرئيسية')
   assert.deepEqual(await stored(),after)
   console.log('Passed: 6 wheel themes, 3 layouts, curvature, animations, desktop/mobile preview, migration, persistence and cancellation.')
 }
