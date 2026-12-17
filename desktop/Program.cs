@@ -51,10 +51,11 @@ internal static class Program
             }
             Directory.CreateDirectory(Data);
             var app = new Application {ShutdownMode = ShutdownMode.OnExplicitShutdown};
-            var main = new Dashboard(request);
-            app.MainWindow = main;
-            main.Show();
-            if (!cli) _ = Receive(main);
+            var main=new Dashboard(request);
+            app.MainWindow=main;
+            if(request.Tray||request.Wheel||cli)main.InitializeHidden();
+            else main.Show();
+            if(!cli)_=Receive(main);
             return app.Run();
         }
         catch (Exception error)

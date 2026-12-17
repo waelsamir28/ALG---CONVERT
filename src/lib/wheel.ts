@@ -6,9 +6,11 @@ export const themes = {
   sunset: { name: 'الغروب', accent: '#d24438', colors: ['#f07321', '#ee5923', '#e54136', '#d92e50', '#cd3068', '#e63b56', '#ec4d37', '#ee6e20'] },
   midnight: { name: 'الليل', accent: '#75e5ff', colors: ['#25395f', '#263059', '#29234d', '#201e43', '#16203a', '#102741', '#133452', '#1b3f5f'] },
 } as const
-export const shapes = { ring: 'حلقة', petals: 'بتلات', tiles: 'مربعات' }
-export const entrances = { grow: 'تمدد', spin: 'دوران', cascade: 'تتابع القطاعات', fade: 'تلاشٍ', none: 'بدون حركة' }
-export const effects = { orbit: 'مدار ضوئي', pulse: 'نبض', wave: 'موجة', none: 'بدون حركة' }
+export const shapes = {
+  ring: 'حلقة', petals: 'بتلات', 'glass-petals': 'بتلات زجاجية', circles: 'دوائر', rounded: 'مربعات مستديرة', hexagon: 'أشكال سداسية', tiles: 'مربعات',
+}
+export const entrances = { grow: 'تمدد', spring: 'توسع مرن', spiral: 'ازدهار حلزوني', spin: 'دوران', cascade: 'موجة متتابعة', fade: 'تلاشٍ', none: 'بدون حركة' }
+export const effects = { orbit: 'مدار ضوئي', pulse: 'نبض', glow: 'نبض ضوئي', wave: 'موجة', none: 'بدون حركة' }
 export const easing = {
   smooth: {name: 'سلس', curve: [0.2, 0.75, 0.25, 1]},
   linear: {name: 'خطي', curve: [0, 0, 1, 1]},
@@ -89,15 +91,15 @@ function outline(style: WheelStyle, angle: number, count: number, inner: number,
   const round = style.rounding / 100
   const bend = style.bend * radians
   const mid = (inner + outer) / 2
-  if (style.shape === 'tiles') {
+  if (style.shape === 'tiles' || style.shape === 'rounded') {
     const [x, y] = point(angle, mid)
     const h = (outer - inner) / 2
-    const corner = h * round
+    const corner = h * (style.shape === 'rounded' ? Math.max(.38,round) : round)
     const tile = (u: number, v: number) => [tidy(x + u*Math.cos(bend) - v*Math.sin(bend)), tidy(y + v*Math.cos(bend) + u*Math.sin(bend))]
     const a = h - corner
     return `M${tile(-a,-h)} L${tile(a,-h)} Q${tile(h,-h)} ${tile(h,-a)} L${tile(h,a)} Q${tile(h,h)} ${tile(a,h)} L${tile(-a,h)} Q${tile(-h,h)} ${tile(-h,a)} L${tile(-h,-a)} Q${tile(-h,-h)} ${tile(-a,-h)} Z`
   }
-  const petal = style.shape === 'petals'
+  const petal = style.shape === 'petals' || style.shape === 'glass-petals'
   const half = Math.min(Math.PI/count, petal ? .62 : Math.PI)
   const at = (t: number, side: number) => {
     const radius = inner + (outer-inner)*t
@@ -117,18 +119,29 @@ function outline(style: WheelStyle, angle: number, count: number, inner: number,
 }
 
 export function wheelGeometry(style: WheelStyle, count: number) {
-  const tiles = style.shape === 'tiles'
+  const tileShape = style.shape === 'tiles' || style.shape === 'rounded'
+  const circleShape = style.shape === 'circles'
   const gap = style.gap * 360 / style.size
-  const middle = tiles ? 128 : 172 - style.thickness*1.8
-  const width = tiles ? Math.min(2*middle*Math.sin(Math.PI/count)/Math.SQRT2, 74) - gap*.64 - (28-style.thickness)*1.55 : style.thickness*3.6
-  const hub = tiles ? Math.min(82, middle - width*.71 - 4) : middle-width/2-6
+  const middle = tileShape ? 128 : 172 - style.thickness*1.8
+  const baseWidth = Math.min(2*middle*Math.sin(Math.PI/count)/Math.SQRT2,74)-gap*.64-(28-style.thickness)*1.55
+  const width = tileShape ? baseWidth : circleShape || style.shape === 'hexagon' ? Math.min(76,baseWidth) : style.thickness*3.6
+  const hub = tileShape ? Math.min(82,middle-width*.71-4) : middle-width/2-6
   const parts = Array.from({length:count}, (_, i) => {
     const angle = i * 2*Math.PI/count + style.angle*radians
     const [x,y] = point(angle,middle)
-    return {
-      d: outline(style, angle, count, tidy(middle-width/2), tidy(middle+width/2), gap), x,y,
-      dx: tidy(Math.sin(angle)*4), dy:tidy(-Math.cos(angle)*4), color: Math.floor(i*8/count),
+    let d = outline(style,angle,count,tidy(middle-width/2),tidy(middle+width/2),gap)
+    if(circleShape){
+      const radius=tidy(width*.47)
+      d=`M${tidy(x-radius)} ${tidy(y)} A${radius} ${radius} 0 1 0 ${tidy(x+radius)} ${tidy(y)} A${radius} ${radius} 0 1 0 ${tidy(x-radius)} ${tidy(y)} Z`
+    }else if(style.shape==='hexagon'){
+      const radius=width*.55
+      const corners=Array.from({length:6},(_,corner)=>{
+        const theta=angle-Math.PI/2+corner*Math.PI/3
+        return [tidy(x+Math.cos(theta)*radius),tidy(y+Math.sin(theta)*radius)]
+      })
+      d=`M${corners[0].join(' ')} ${corners.slice(1).map(([cx,cy])=>`L${cx} ${cy}`).join(' ')} Z`
     }
+    return {d,x,y,dx:tidy(Math.sin(angle)*4),dy:tidy(-Math.cos(angle)*4),color:Math.floor(i*8/count)}
   })
-  return {hub:tidy(hub), parts, scale:tidy(tiles ? Math.min(1,width/62) : Math.min(1, width/80))}
+  return {hub:tidy(hub), parts, scale:tidy(tileShape ? Math.min(1,width/62) : Math.min(1, width/80))}
 }

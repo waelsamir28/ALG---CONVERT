@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowUpLeft, Check, ChevronDown, CircleHelp, Clock3, Cpu, FolderOpen, FolderSync, Headset, History, House, Info, Keyboard, Layers, Link, Maximize, Menu, Minimize, Moon, Palette, PanelRightClose, PanelRightOpen, Plus, Search, Settings2, Settings as SettingsIcon, ShieldCheck, SlidersHorizontal, Sparkles, Sun, UploadCloud, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpLeft, Check, ChevronDown, CircleHelp, Clock3, Cpu, FolderOpen, FolderSync, Headset, History, House, Info, Keyboard, Layers, Link, Maximize, Menu, Minimize, Moon, Palette, Plus, Search, Settings2, Settings as SettingsIcon, ShieldCheck, SlidersHorizontal, Sparkles, Sun, UploadCloud, X } from 'lucide-react'
 import { motion } from 'framer-motion'
 import type { CSSProperties } from 'react'
 import { appThemes, type AppThemeId } from '../lib/app-themes'
@@ -20,14 +20,21 @@ const navigation=[
   {title:'التطبيق',items:[['engines',Cpu],['settings',SettingsIcon],['about',Info]]},
 ] as const
 
-export function Sidebar({page,go,open,closeMobile,collapsed,toggleCollapsed}:{
-  page:Page;go:(page:Page)=>void;open:boolean;closeMobile:()=>void;collapsed:boolean;toggleCollapsed:()=>void
-}){
+export function Sidebar({page,go,open,closeMobile}:{page:Page;go:(page:Page)=>void;open:boolean;closeMobile:()=>void}){
+  const panel=useRef<HTMLElement>(null)
   const navigate=(key:Page)=>{go(key);closeMobile()}
+  useEffect(()=>{
+    if(!open)return
+    const trigger=document.querySelector<HTMLButtonElement>('.mobile-menu')
+    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape')closeMobile()}
+    panel.current?.querySelector<HTMLElement>('.sidebar-nav button')?.focus({preventScroll:true})
+    window.addEventListener('keydown',escape)
+    return()=>{window.removeEventListener('keydown',escape);trigger?.focus({preventScroll:true})}
+  },[open,closeMobile])
   return <>
     {open&&<button className="sidebar-scrim" aria-label="إغلاق قائمة التنقل" onClick={closeMobile}/>}
-    <aside className={'app-sidebar'+(collapsed?' is-collapsed':'')+(open?' sidebar-open':'')}>
-      <div className="sidebar-brand"><button aria-label="ALG-CONVERT الرئيسية" onClick={()=>navigate('home')}><Logo/></button></div>
+    <aside ref={panel} id="main-navigation-drawer" className={'app-sidebar'+(open?' sidebar-open':'')} aria-label="القائمة الرئيسية" aria-hidden={!open} inert={!open}>
+      <div className="sidebar-brand"><button aria-label="ALG-CONVERT الرئيسية" onClick={()=>navigate('home')}><Logo/></button><button className="drawer-close" aria-label="إغلاق القائمة" onClick={closeMobile}><X size={19}/></button></div>
       <nav className="sidebar-nav" aria-label="التنقل الرئيسي">
         {navigation.map(section=><div className="sidebar-group" key={section.title}>
           <h2>{section.title}</h2>
@@ -37,12 +44,7 @@ export function Sidebar({page,go,open,closeMobile,collapsed,toggleCollapsed}:{
         </div>)}
       </nav>
       <div className="sidebar-bottom">
-        <button className="sidebar-collapse" aria-label={collapsed?'توسيع الشريط الجانبي':'طي الشريط الجانبي'} title={collapsed?'توسيع الشريط الجانبي':'طي الشريط الجانبي'} onClick={toggleCollapsed}>
-          {collapsed?<PanelRightOpen size={19}/>:<PanelRightClose size={19}/>}<span>طي الشريط الجانبي</span>
-        </button>
-        <div className="sidebar-social">
-          <button onClick={()=>window.open('https://github.com/sponsors','_blank','noopener,noreferrer')}>دعم المشروع</button>
-        </div>
+        <div className="sidebar-social"><button onClick={()=>window.open('https://github.com/sponsors','_blank','noopener,noreferrer')}><Sparkles size={15}/>دعم المشروع</button></div>
         <span className="sidebar-version latin" dir="ltr">ALG-CONVERT · v{APP_VERSION}</span>
       </div>
     </aside>
@@ -74,7 +76,7 @@ export function Topbar({page,go,settings,toggleDark,changeAppTheme,fullscreen,to
   page:Page;go:(page:Page)=>void;settings:Settings;toggleDark:()=>void;changeAppTheme:(theme:AppThemeId)=>void;fullscreen:boolean;toggleFull:()=>void;help:()=>void;mobileNavOpen:boolean;toggleNav:()=>void
 }){
   return <header className="topbar"><div className="topbar-inner">
-    <IconButton className="mobile-menu" label={mobileNavOpen?'إغلاق قائمة التنقل':'فتح قائمة التنقل'} onClick={toggleNav}>{mobileNavOpen?<X size={21}/>:<Menu size={21}/>}</IconButton>
+    <button type="button" className="mobile-menu icon-btn" aria-label={mobileNavOpen?'إغلاق قائمة التنقل':'فتح قائمة التنقل'} aria-controls="main-navigation-drawer" aria-expanded={mobileNavOpen} onClick={toggleNav}>{mobileNavOpen?<X size={21}/>:<Menu size={21}/>}</button>
     <div className="topbar-brand-block"><button className="topbar-brand" aria-label="ALG-CONVERT الرئيسية" onClick={()=>go('home')}><Logo/></button><span className="topbar-caption">محول ملفات محلي وآمن</span></div>
     <div className="topbar-page-heading"><span>مساحة العمل</span><h1 className="topbar-title">{pageTitles[page]}</h1></div>
     <div className="window-actions">
@@ -125,22 +127,27 @@ export function Dashboard({ choose, showLink, selectTool, showAll, settings, rad
       onClick={e => { if (!(e.target as Element).closest('button, .picker-pop')) choose() }}>
       <Ribbons/>
       <svg className="drop-stroke" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="1" y="1" width="100%" height="100%" rx="22"/></svg>
-      <FolderArt/>
-      <h1>{drag ? 'أفلت الملفات الآن' : 'اسحب وأفلت ملفاتك هنا'}</h1>
-      <p>يدعم أكثر من <button className="formats-link" onClick={formats}>250 صيغة</button> للصور والمستندات والفيديو والصوت</p>
-      <div ref={picker} className="file-picker">
-        <button className="choose-btn" onClick={() => { setExpanded(false); choose() }}><Plus size={22} strokeWidth={2.3}/>اختيار الملفات</button>
-        <button className="choose-menu" onClick={() => setExpanded(!expanded)} title="خيارات إضافة الملفات" aria-label="خيارات إضافة الملفات" aria-expanded={expanded}><ChevronDown size={18}/></button>
-        {expanded && <motion.div className="picker-pop" initial={{opacity: 0, y: -6}} animate={{opacity: 1, y: 0}} transition={{duration: .14}}>
-          <button onClick={() => { setExpanded(false); choose(true) }}><FolderOpen/>اختيار مجلد</button>
-          <button onClick={() => { setExpanded(false); showLink() }}><Link/>إضافة من رابط</button>
-        </motion.div>}
+      <div className="dropzone-copy">
+        <div className="dropzone-kicker"><ShieldCheck size={16}/>ALG-CONVERT · تحويل محلي وآمن</div>
+        <h1>{drag ? 'أفلت الملفات الآن' : 'اسحب وأفلت ملفاتك هنا'}</h1>
+        <p>حوّل أكثر من <button className="formats-link" onClick={formats}>250 صيغة</button> للصور والمستندات والصوت والفيديو — بلا رفع للإنترنت.</p>
       </div>
-      <div className="radial-shortcuts">
-        <button className="radial-tip" onClick={radial} title="تجربة القائمة الدائرية">
-          {settings.radial ? <><span className="desktop-tip">اسحب ملفًا من Explorer مع الاستمرار على</span><kbd>{settings.shortcut}</kbd><span className="desktop-tip">لإظهار الدائرة</span><span className="phone-tip">تجربة الدائرة</span></> : 'تجربة القائمة الدائرية'}
-        </button>
-        <button className="edit-wheel-link" onClick={customize} title="تخصيص القائمة الدائرية"><ThemeMark size={19} theme={settings.wheel.theme} appearance={settings.wheel}/>تخصيص الدائرة</button>
+      <FolderArt/>
+      <div className="dropzone-actions">
+        <div ref={picker} className="file-picker">
+          <button className="choose-btn" onClick={() => { setExpanded(false); choose() }}><Plus size={22} strokeWidth={2.3}/>اختيار الملفات</button>
+          <button className="choose-menu" onClick={() => setExpanded(value=>!value)} title="خيارات إضافة الملفات" aria-label="خيارات إضافة الملفات" aria-expanded={expanded}><ChevronDown size={18}/></button>
+          {expanded && <motion.div className="picker-pop" initial={{opacity: 0, y: -6}} animate={{opacity: 1, y: 0}} transition={{duration: .14}}>
+            <button onClick={() => { setExpanded(false); choose(true) }}><FolderOpen/>اختيار مجلد</button>
+            <button onClick={() => { setExpanded(false); showLink() }}><Link/>إضافة من رابط</button>
+          </motion.div>}
+        </div>
+        <div className="radial-shortcuts">
+          <button className="radial-tip" onClick={radial} title="تجربة القائمة الدائرية">
+            {settings.radial ? <><span className="desktop-tip">اسحب ملفًا من Explorer مع الاستمرار على</span><kbd>{settings.shortcut}</kbd><span className="desktop-tip">لإظهار الدائرة</span><span className="phone-tip">تجربة الدائرة</span></> : 'تجربة القائمة الدائرية'}
+          </button>
+          <button className="edit-wheel-link" onClick={customize} title="تخصيص القائمة الدائرية"><ThemeMark size={19} theme={settings.wheel.theme} appearance={settings.wheel}/>تخصيص الدائرة</button>
+        </div>
       </div>
     </section>
     <section className="home-section">

@@ -13,7 +13,7 @@ type WebView = {
 const view = (window as Window & { chrome?: {webview?: WebView} }).chrome?.webview
 export const desktop = !!view && location.hostname === 'alg-convert.local'
 export type { NativeFile } from './model'
-export type NativeEvent = { kind: string; files?: NativeFile[]; target?: string; preset?: string; tool?: Tool; text?: string; batch?: string; watch?: boolean; radial?: boolean }
+export type NativeEvent = { kind: string; id?: string; files?: NativeFile[]; target?: string; preset?: string; tool?: Tool; text?: string; batch?: string; watch?: boolean; radial?: boolean }
 
 export function listen(handler: (event: NativeEvent) => void) {
   const receive = (event: MessageEvent) => { if (event.data.kind) handler(event.data) }

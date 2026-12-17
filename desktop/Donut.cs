@@ -17,10 +17,12 @@ internal record WheelProfile(string Id, string Name, string[] Groups, string[] F
 internal sealed class Donut : Window, IDisposable
 {
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] static extern nint GetWindowLongPtrW(nint hwnd,int index);
+    [DllImport("user32.dll")] static extern nint SetWindowLongPtrW(nint hwnd,int index,nint value);
     static bool Down(int key) => (GetAsyncKeyState(key) & 0x8000) != 0;
-    const int Ctrl = 0x11, Alt = 0x12, Shift = 0x10, Tab = 9, Escape = 27;
-    readonly Viewbox view = new() {IsHitTestVisible=false};
-    readonly WheelMeter meter = new();
+    const int Ctrl=0x11,Alt=0x12,Shift=0x10,Tab=9,Escape=27,LeftButton=0x01,RightButton=0x02;
+    const int ExtendedStyle=-20,NoActivate=0x08000000,ToolWindow=0x00000080;
+    readonly Viewbox view=new() {IsHitTestVisible=false};
     WheelDesign? design;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(75) };
     readonly Action<string[],Choice?> open;
@@ -32,8 +34,8 @@ internal sealed class Donut : Window, IDisposable
     Choice[] sectors = [];
     string[] files = [];
     string? url;
-    int shortcut = Ctrl, chosen = -1;
-    bool more, tabWasDown, blocked, clickMode;
+    int shortcut=Ctrl,chosen=-1;
+    bool more,tabWasDown,blocked,clickMode,radialEnabled,leftWasDown,rightWasDown;
     System.Drawing.Point? start;
     string[] types = [];
     static readonly Dictionary<string,string> ToolNames = new() {
@@ -47,11 +49,15 @@ internal sealed class Donut : Window, IDisposable
         open = select; link = fromLink;
         Width = Height = 360; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = ShowActivated = false; Topmost = AllowsTransparency = AllowDrop = true;
-        Background = new SolidColorBrush(Color.FromArgb(1,0,0,0)); Content = view;
-        PreviewDragEnter += Enter; PreviewDragOver += Over; PreviewDrop += Accept;
-        PreviewMouseMove += ClickMove; PreviewMouseDown += ClickWheel; PreviewKeyDown += HandleWheelKeyDown;
-        Deactivated += (_,_) => {if(clickMode) Dismiss();};
-        timer.Tick += Tick;
+        Background=new SolidColorBrush(Color.FromArgb(1,0,0,0));Content=view;
+        PreviewDragEnter+=Enter;PreviewDragOver+=Over;PreviewDrop+=Accept;
+        PreviewMouseMove+=ClickMove;PreviewMouseDown+=ClickWheel;PreviewKeyDown+=HandleWheelKeyDown;
+        SourceInitialized+=(_,_)=>{
+            var hwnd=new WindowInteropHelper(this).Handle;
+            var style=GetWindowLongPtrW(hwnd,ExtendedStyle);
+            SetWindowLongPtrW(hwnd,ExtendedStyle,style|(nint)NoActivate|(nint)ToolWindow);
+        };
+        timer.Tick+=Tick;
     }
     public void Configure(JsonElement data)
     {
@@ -66,8 +72,8 @@ internal sealed class Donut : Window, IDisposable
         pins = data.GetProperty("presets").Deserialize<Pin[]>(Util.Json)!;
         design = new WheelDesign(data);
         SizeWindow(8);
-        meter.Configure(design);
-        timer.IsEnabled = prefs.Flag("radial");
+        radialEnabled=prefs.Flag("radial");
+        timer.IsEnabled=radialEnabled;
         if (!timer.IsEnabled) Dismiss();
         else if (IsVisible) LayoutWheel();
     }
@@ -86,9 +92,6 @@ internal sealed class Donut : Window, IDisposable
         }
         else Height=width;
     }
-    public void StartWork(string id) => meter.Begin(id);
-    public void FinishWork(string id) => meter.Finish(id);
-    public void SetProgress(string id,int value) => meter.Report(id,value);
     public bool Supports(string path, string to) => formats.TryGetValue(Util.Ext(path),out var choices) && choices.Contains(to);
     public bool ShowContextWheel(string[] paths)
     {
@@ -100,27 +103,27 @@ internal sealed class Donut : Window, IDisposable
         var allPdf = types.Length > 0 && types.All(ext => ext.Equals("pdf",StringComparison.OrdinalIgnoreCase));
         var allImages = types.Length > 0 && types.All(ext => formatGroups.GetValueOrDefault(ext) == "image");
         more = allPdf || (files.Length > 1 && allImages);
-        clickMode = true; blocked = false; tabWasDown = false;
+        clickMode=true;blocked=false;tabWasDown=false;
+        leftWasDown=Down(LeftButton);rightWasDown=Down(RightButton);
         LayoutWheel();
-        if (view.Child == null || sectors.Length == 0) {Dismiss(); return false;}
-        EnablePointer(true);
-        view.UpdateLayout();
+        if(view.Child==null||sectors.Length==0){Dismiss();return false;}
+        EnablePointer(true);view.UpdateLayout();
 
-        ShowActivated = true;
-        var hwnd = new WindowInteropHelper(this).EnsureHandle();
-        var transform = HwndSource.FromHwnd(hwnd)?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
-        var cursor = Forms.Cursor.Position;
-        var center = transform.Transform(new Point(cursor.X,cursor.Y));
-        var area = Forms.Screen.FromPoint(cursor).WorkingArea;
-        var topLeft = transform.Transform(new Point(area.Left,area.Top));
-        var bottomRight = transform.Transform(new Point(area.Right,area.Bottom));
+        ShowActivated=false;
+        var hwnd=new WindowInteropHelper(this).EnsureHandle();
+        var transform=HwndSource.FromHwnd(hwnd)?.CompositionTarget?.TransformFromDevice??Matrix.Identity;
+        var cursor=Forms.Cursor.Position;
+        var center=transform.Transform(new Point(cursor.X,cursor.Y));
+        var area=Forms.Screen.FromPoint(cursor).WorkingArea;
+        var topLeft=transform.Transform(new Point(area.Left,area.Top));
+        var bottomRight=transform.Transform(new Point(area.Right,area.Bottom));
         SizeWindow(sectors.Length);
-        Width = Math.Min(Width,bottomRight.X-topLeft.X);
-        Height = Math.Min(Height,bottomRight.Y-topLeft.Y);
-        Left = Math.Clamp(center.X-Width/2,topLeft.X,Math.Max(topLeft.X,bottomRight.X-Width));
-        Top = Math.Clamp(center.Y-Height/2,topLeft.Y,Math.Max(topLeft.Y,bottomRight.Y-Height));
-        if (!IsVisible) Show();
-        Activate(); Focus();
+        Width=Math.Min(Width,bottomRight.X-topLeft.X);
+        Height=Math.Min(Height,bottomRight.Y-topLeft.Y);
+        Left=Math.Clamp(center.X-Width/2,topLeft.X,Math.Max(topLeft.X,bottomRight.X-Width));
+        Top=Math.Clamp(center.Y-Height/2,topLeft.Y,Math.Max(topLeft.Y,bottomRight.Y-Height));
+        timer.Interval=TimeSpan.FromMilliseconds(45);timer.IsEnabled=true;
+        if(!IsVisible)Show();
         return true;
     }
     void EnablePointer(bool enabled)
@@ -162,7 +165,21 @@ internal sealed class Donut : Window, IDisposable
     }
     void Tick(object? sender, EventArgs args)
     {
-        if (clickMode) return;
+        if(clickMode)
+        {
+            if(Down(Escape)){Dismiss();return;}
+            bool left=Down(LeftButton),right=Down(RightButton);
+            if((left&&!leftWasDown)||(right&&!rightWasDown))
+            {
+                var hwnd=new WindowInteropHelper(this).Handle;
+                var transform=HwndSource.FromHwnd(hwnd)?.CompositionTarget?.TransformFromDevice??Matrix.Identity;
+                var cursor=Forms.Cursor.Position;
+                var point=transform.Transform(new Point(cursor.X,cursor.Y));
+                if(!new Rect(Left,Top,Width,Height).Contains(point)){Dismiss();return;}
+            }
+            leftWasDown=left;rightWasDown=right;
+            return;
+        }
         if (!Down(1)) {start = null; blocked = false; if (IsVisible) Dismiss(); return;}
         if (Down(Escape)) {Dismiss(); blocked = true; return;}
         if (blocked) return;
@@ -190,9 +207,10 @@ internal sealed class Donut : Window, IDisposable
     }
     void Dismiss()
     {
-        clickMode = false; EnablePointer(false); ShowActivated = false;
-        Hide(); view.Child = null; sectors = []; files = []; types = []; url = null;
-        more = false; chosen = -1; tabWasDown = false; timer.Interval = TimeSpan.FromMilliseconds(75);
+        clickMode=false;EnablePointer(false);ShowActivated=false;
+        Hide();view.Child=null;sectors=[];files=[];types=[];url=null;
+        more=false;chosen=-1;tabWasDown=false;leftWasDown=rightWasDown=false;
+        timer.Interval=TimeSpan.FromMilliseconds(75);timer.IsEnabled=radialEnabled;
     }
     void Enter(object sender, DragEventArgs e)
     {
@@ -290,5 +308,5 @@ internal sealed class Donut : Window, IDisposable
         EnablePointer(clickMode);
         view.UpdateLayout();
     }
-    public void Dispose() {timer.Stop(); meter.Close(); Close();}
+    public void Dispose() {timer.Stop();Close();}
 }

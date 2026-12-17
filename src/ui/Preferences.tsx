@@ -93,10 +93,7 @@ export function Preferences({value: v, change, notify, help, customize}: {value:
           <SettingRow title="التحويلات المتزامنة" info="الحد الأقصى للمهام التي تعمل معًا."><Select label="التحويلات المتزامنة" options={['1','2','3','4','6','8']} value={String(v.concurrency)} onChange={num => update({concurrency: +num})}/></SettingRow>
           <SettingRow title="ضبط الحمل تلقائيًا" info="يخفض التوازي للملفات الكبيرة وفق الذاكرة المتاحة."><Switch checked={v.adaptive} label="ضبط الحمل تلقائيًا" onChange={adaptive => update({adaptive})}/></SettingRow>
           <SettingRow title="ترتيب صيغ الدائرة حسب الاستخدام" info="ترتيب محلي من سجل التحويلات فقط."><Switch checked={v.smartWheel} label="ترتيب الصيغ حسب سجل الاستخدام" onChange={smartWheel => update({smartWheel})}/></SettingRow>
-          {desktop && <>
-            <SettingRow title="نافذة التقدم العائمة" info="نافذة صغيرة تظهر فوق التطبيقات أثناء التحويل."><Switch checked={v.floating} label="نافذة التقدم العائمة" onChange={floating => update({floating})}/></SettingRow>
-            <SettingRow title="الاستمرار في شريط المهام عند الإغلاق"><Switch checked={v.tray} label="العمل في الخلفية" onChange={tray => update({tray})}/></SettingRow>
-          </>}
+          {desktop && <SettingRow title="الاستمرار في شريط المهام عند الإغلاق"><Switch checked={v.tray} label="العمل في الخلفية" onChange={tray => update({tray})}/></SettingRow>}
         </div>
       </div>
       <div>
