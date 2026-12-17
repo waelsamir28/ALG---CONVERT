@@ -10,7 +10,7 @@ export type Settings = {
   dark: boolean; shortcut: Shortcut; radial: boolean; concurrency: number; strip: boolean
   wheelProfiles: WheelProfile[]; keyBindings: KeyboardBindings
   keepDates: boolean; overwrite: boolean; folder: string; tray: boolean; saveHistory: boolean
-  smartWheel: boolean; floating: boolean; sound: boolean; notifications: boolean
+  smartWheel: boolean; sound: boolean; notifications: boolean
   adaptive: boolean; recover: boolean; autoUpdate: boolean; sidebarMotion: boolean; appTheme: AppThemeId
   wheel: WheelStyle
 }
@@ -52,13 +52,17 @@ function restoreBindings(saved: unknown): KeyboardBindings {
 export const defaults: Settings = {
   dark: false, shortcut: 'Ctrl', radial: true, concurrency: 3, strip: true,
   keepDates: true, overwrite: false, folder: '', tray: true, saveHistory: true,
-  smartWheel: true, floating: false, sound: false, notifications: true,
+  smartWheel: true, sound: false, notifications: true,
   adaptive: true, recover: true, autoUpdate: false, sidebarMotion: true, appTheme:'ocean', wheel: wheelDefaults,
   wheelProfiles:wheelProfileDefaults,keyBindings:keyBindingDefaults,
 }
-export const restoreSettings = (saved: Partial<Settings>): Settings => ({...defaults, ...saved, appTheme:restoreAppTheme(saved?.appTheme),
-  sidebarMotion:saved?.sidebarMotion!==false, wheel:wheelPreferences(saved?.wheel),
-  wheelProfiles:restoreProfiles(saved?.wheelProfiles),keyBindings:restoreBindings(saved?.keyBindings)})
+export const restoreSettings = (saved: Partial<Settings>): Settings => {
+  const restored={...defaults,...saved,appTheme:restoreAppTheme(saved?.appTheme),
+    sidebarMotion:saved?.sidebarMotion!==false,wheel:wheelPreferences(saved?.wheel),
+    wheelProfiles:restoreProfiles(saved?.wheelProfiles),keyBindings:restoreBindings(saved?.keyBindings)}
+  delete (restored as Settings & {floating?:boolean}).floating
+  return restored
+}
 
 export interface Options {
   quality: number; width: number; height: number; percent: number; dpi: number; strip: boolean

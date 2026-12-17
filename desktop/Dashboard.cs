@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Collections.Concurrent;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
@@ -21,11 +22,11 @@ internal sealed class Dashboard : Window
     readonly ConcurrentDictionary<string,CancellationTokenSource> engineTasks = new();
     readonly Forms.NotifyIcon? tray;
     readonly Donut? wheel;
-    readonly FloatingProgress floating = new();
+    readonly ProgressToastWindow progressToast;
     readonly Launch startup;
-    readonly HashSet<string> activeFolders = new(StringComparer.OrdinalIgnoreCase);
+    readonly HashSet<string> activeFolders=new(StringComparer.OrdinalIgnoreCase);
     readonly bool cli;
-    bool exit, runInTray = true, notifications = true, floatingEnabled;
+    bool exit,runInTray=true,notifications=true,initializing;
     WindowState previous;
     CoreWebView2 Core => browser.CoreWebView2;
 
@@ -37,6 +38,7 @@ internal sealed class Dashboard : Window
         var icon = Path.Combine(AppContext.BaseDirectory,"App.ico");
         Icon = BitmapFrame.Create(new Uri(icon));
         Content = browser;
+        progressToast=new ProgressToastWindow(id=>Post(new {kind="progressDismiss",id}));
         // WPF cannot show a maximized window without activating it. The background
         // host needs a normal window for WebView2 initialization, then hides it.
         ShowActivated = ShowInTaskbar = !cli && !request.Tray && !request.Wheel;
@@ -53,19 +55,27 @@ internal sealed class Dashboard : Window
             tray.DoubleClick += (_,_) => Restore();
             wheel = new Donut(DropFiles, DropLink);
         }
-        Loaded += Initialize;
+        Loaded+=(_,_)=>Initialize();
         Closing += (_, args) => {
             if (!exit && !cli && runInTray) { args.Cancel = true; Hide(); }
             else if (!exit) { exit = true; Application.Current.Shutdown(); }
         };
         Closed += (_, _) => {
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
-            watcher.Dispose(); wheel?.Dispose(); floating.Close(); browser.Dispose(); files.Dispose();
+            watcher.Dispose();wheel?.Dispose();progressToast.Close();browser.Dispose();files.Dispose();
         };
     }
-    async void Initialize(object sender, RoutedEventArgs args)
+    public void InitializeHidden()
     {
-        Loaded -= Initialize;
+        // Keep the host invisible and non-activating, but let WPF load its visual tree
+        // before WebView2 creates a controller for it.
+        Show();
+        Initialize();
+    }
+    async void Initialize()
+    {
+        if(initializing)return;
+        initializing=true;
         try
         {
             var environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Data,"WebView2"),
@@ -105,7 +115,7 @@ internal sealed class Dashboard : Window
     void Restore()
     {
         if (!ShowActivated) { ShowActivated = true; WindowState = WindowState.Maximized; }
-        ShowInTaskbar = true; Opacity = 1; Show();
+        ShowInTaskbar = true; Opacity = 1; Show();progressToast.Dismiss();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate(); browser.Focus();
     }
@@ -123,18 +133,16 @@ internal sealed class Dashboard : Window
     void Post(object payload) => Core.PostWebMessageAsJson(JsonSerializer.Serialize(payload, Util.Json));
     void Notice(string text)
     {
-        if (!IsVisible && tray != null) tray.ShowBalloonTip(3200,Title,text,Forms.ToolTipIcon.Info);
-        else Post(new {kind="notice", text});
+        if((!IsVisible||Opacity<.01)&&tray!=null)tray.ShowBalloonTip(3200,Title,text,Forms.ToolTipIcon.Info);
+        else Post(new {kind="notice",text});
     }
     public async Task<Reply> LaunchAsync(Launch launch)
     {
         await ready.Task.WaitAsync(TimeSpan.FromSeconds(45));
         if (launch.Wheel)
         {
-            if (wheel?.ShowContextWheel(launch.Files) == true) return new Reply(0,null);
-            Restore();
-            if (launch.Files.Length != 0) Post(new {kind="files",files=launch.Files.Select(p => files.Register(p)).ToArray()});
-            const string error = "تعذّر فتح القائمة الدائرية؛ أُضيفت الملفات إلى التطبيق.";
+            if(wheel?.ShowContextWheel(launch.Files)==true)return new Reply(0,null);
+            const string error="تعذّر فتح القائمة الدائرية. أُبقيت النافذة الرئيسية مخفية؛ افتح التطبيق من شريط المهام للمحاولة مجددًا.";
             Notice(error);
             return new Reply(1,error);
         }
@@ -157,14 +165,10 @@ internal sealed class Dashboard : Window
         {
             var list = paths.Where(File.Exists).Select(p => files.Register(p,watch:watch)).ToArray();
             if (list.Length == 0) return new Reply(1,"لا توجد ملفات متاحة.");
-            if (radial) wheel?.StartWork(id);
             Post(new {kind="files",files=list,batch=id,watch,radial,target=choice.Target,tool=choice.Tool,preset=choice.Preset});
             return await completion.Task;
         }
-        finally {
-            batches.Remove(id);
-            if (radial) wheel?.FinishWork(id);
-        }
+        finally {batches.Remove(id);}
     }
     async void Watch(string path, string to)
     {
@@ -184,8 +188,8 @@ internal sealed class Dashboard : Window
                 await LaunchAsync(new Launch(paths,null,false)); return;
             }
             if (choice.Tool is "merge" or "split" or "pdfImages") Restore();
-            var reply = await ConvertFiles(paths,choice,radial:true);
-            if (!IsVisible || reply.Code != 0) Notice(reply.Message ?? "اكتمل التحويل.");
+            var reply=await ConvertFiles(paths,choice,radial:true);
+            if(reply.Code!=0)Notice(reply.Message??"تعذّر إتمام التحويل.");
         } catch (Exception e) {Notice(e.Message);}
     }
     void DropLink(string text, Choice? choice)
@@ -223,9 +227,8 @@ internal sealed class Dashboard : Window
     void Configure(JsonElement input)
     {
         var prefs = input.GetProperty("settings");
-        files.Allowed = input.GetProperty("outputChoices").Deserialize<HashSet<string>>()!;
-        runInTray = prefs.Flag("tray"); notifications = prefs.Flag("notifications"); floatingEnabled = prefs.Flag("floating");
-        if (!floatingEnabled) floating.UpdateProgress(-1);
+        files.Allowed=input.GetProperty("outputChoices").Deserialize<HashSet<string>>()!;
+        runInTray=prefs.Flag("tray");notifications=prefs.Flag("notifications");
         files.Overwrite = prefs.Flag("overwrite"); files.KeepDates = prefs.Flag("keepDates");
         files.Folder = prefs.Text("folder");
         wheel?.Configure(input);
@@ -243,8 +246,11 @@ internal sealed class Dashboard : Window
             {
                 case "settings": Configure(data); break;
                 case "ready": ready.TrySetResult(); break;
-                case "wheelProgress": wheel?.SetProgress(data.Text("batch"),data.GetProperty("percent").GetInt32()); break;
-                case "activityProgress": if (floatingEnabled) floating.UpdateProgress(data.GetProperty("percent").GetInt32()); break;
+                case "activityProgress":
+                case "activityState":
+                    if(tray!=null&&(!IsVisible||Opacity<.01))progressToast.Update(data);
+                    else progressToast.Dismiss();
+                    break;
                 case "notify": if (notifications && tray != null) tray.ShowBalloonTip(3500,Title,data.Text("text"),Forms.ToolTipIcon.Info); break;
                 case "completed":
                     string error = data.Text("error");
@@ -298,7 +304,7 @@ internal sealed class Dashboard : Window
                 case "url": value = await engines.Link(data.Text("url")); break;
                 default: throw new ArgumentException("أمر غير مدعوم.");
             }
-            if (id.Length > 0) Post(new {id,value});
+            if(id.Length>0&&action is not ("activityProgress" or "activityState"))Post(new {id,value});
         }
         catch (Exception e)
         {

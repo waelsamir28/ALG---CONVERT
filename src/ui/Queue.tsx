@@ -9,11 +9,12 @@ import { PdfImagePicker, type PdfImageScanStatus } from './PdfImagePicker'
 import { PdfPagePicker } from './PdfPagePicker'
 import { ImageMergePreview } from './ImageMergePreview'
 import { extension, group, newJob, targets, common } from '../lib/formats'
-import { message, sizeLabel, toolDefaults, tools, type Options, type SourceFile, type Job, type Preset, type RecordItem, type Settings, type Tool } from '../lib/model'
+import { message, sizeLabel, toolDefaults, tools, uid, type Options, type SourceFile, type Job, type Preset, type RecordItem, type Settings, type Tool } from '../lib/model'
 import { runBatch } from '../lib/batch'
 import { createBatchControl, resultsZip } from '../lib/convert'
 import { clearRecovery, download, saveRecovery } from '../lib/storage'
 import { desktop, send } from '../lib/native'
+import type { ProgressNotice } from './ProgressToast'
 
 export type Session = { tool: Tool; files: SourceFile[]; preset?: Preset; target?: string; targets?: string[]; options?: Partial<Options>; recoveryIds?:string[] }
 function createJob(file:SourceFile,tool:Tool,target:string|undefined,native:boolean,preset?:Preset){
@@ -21,9 +22,10 @@ function createJob(file:SourceFile,tool:Tool,target:string|undefined,native:bool
   if(preset?.inputGroup&&group(extension(file.name))!==preset.inputGroup)return {...job,status:'error' as const,incompatible:true,error:'هذا الإعداد مخصص لفئة ملفات مختلفة.'}
   return job
 }
-export function Queue({session, settings, presets, close, choose, mergeImages, finished, notify, drag}: {
+export function Queue({session, settings, presets, close, choose, mergeImages, finished, notify, publishProgress, drag}: {
   session: Session; settings: Settings; presets: Preset[]; close: () => void; choose: () => void
-  mergeImages:(files:SourceFile[])=>void; finished: (items: RecordItem[]) => void; notify: (text: string) => void; drag: boolean
+  mergeImages:(files:SourceFile[])=>void; finished: (items: RecordItem[]) => void; notify: (text: string) => void
+  publishProgress:(notice:ProgressNotice)=>void; drag: boolean
 }) {
   const { tool, files, preset } = session
   const [opts, setOpts] = useState({...toolDefaults(tool, settings.strip), ...preset?.options, ...session.options})
@@ -84,7 +86,6 @@ export function Queue({session, settings, presets, close, choose, mergeImages, f
   const canOfferImageMerge=(tool==='convert'||tool==='image')&&!result.length&&pending.length>1&&pending.every(job=>!job.incompatible&&!!job.target&&group(extension(job.file.name))==='image')
   const failed = jobs.filter(j => j.error)
   const progress = Math.round(jobs.reduce((sum,j) => sum + (j.status === 'error' ? 100 : j.progress),0)/Math.max(1,jobs.length))
-  useEffect(() => {if (desktop) send('activityProgress',{percent:working ? progress : -1})}, [working,progress])
   const missing = !valid.some(j => !j.incompatible) || (merged && !!failed.length && valid.length !== pending.length) ||
     (tool==='pdfImages'&&(pdfImageStatus.loading||!pdfImageStatus.available||!pdfImageStatus.selected))
   const showPreset = presets.filter(p => (p.tool||'convert')===tool && choices.includes(p.target) && (!p.inputGroup || pending.some(job=>group(extension(job.file.name))===p.inputGroup)))
@@ -141,12 +142,28 @@ export function Queue({session, settings, presets, close, choose, mergeImages, f
     if (!opts.percent || !opts.w || !opts.h) return notify('يجب أن تكون أبعاد الصورة أكبر من صفر.')
     const signal = (controller.current = new AbortController()).signal
     control.current = createBatchControl()
+    const progressId=uid(),first=valid[0]!
+    const progressName=valid.length>1?`${first.file.name} (+${valid.length-1})`:first.file.name
+    const progressTarget=first.target||tool
+    let lastProgress=0,failureMessage=jobs.find(job=>job.error)?.error,failed=!!failureMessage
+    publishProgress({id:progressId,fileName:progressName,target:progressTarget,percent:0,state:'working'})
     setPaused(false); setWorking(true)
     try {
-      const items = await runBatch(jobs, tool, opts, settings, update, signal, false, control.current)
+      const items = await runBatch(jobs, tool, opts, settings, (ids,changes)=>{
+        update(ids,changes)
+        if(changes.error||changes.status==='error'){
+          failed=true
+          failureMessage=changes.error||failureMessage||'تعذّر تحويل أحد الملفات.'
+        }
+        if(changes.progress===undefined)return
+        lastProgress=changes.status==='error'?lastProgress:changes.progress
+        const current=jobs.find(job=>ids.includes(job.id))||first
+        publishProgress({id:progressId,fileName:current.file.name,target:current.target||progressTarget,percent:lastProgress,state:'working'})
+      }, signal, false, control.current)
       if (items.length) finished(items)
-      if (signal.aborted) notify('تم إيقاف الطابور.')
-    } catch (error) { notify(message(error)) } finally {
+      if (signal.aborted) {failed=true;failureMessage='تم إيقاف الطابور.';notify(failureMessage)}
+    } catch (error) { failed=true; failureMessage=message(error); notify(failureMessage) } finally {
+      publishProgress({id:progressId,fileName:progressName,target:progressTarget,percent:failed?lastProgress:100,state:failed?'error':'success',message:failureMessage})
       control.current?.resume(); control.current = undefined
       setPaused(false); setWorking(false)
     }

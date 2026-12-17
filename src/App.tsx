@@ -8,7 +8,7 @@ import { Queue, type Session } from './ui/Queue'
 import { LinkInput } from './ui/LinkInput'
 import { Radial, openWheel, type RadialAction, type Wheel } from './ui/Radial'
 import { WheelEditor } from './ui/WheelEditor'
-import { WheelFace } from './ui/WheelFace'
+import { ProgressToast, type ProgressNotice } from './ui/ProgressToast'
 import { useWatch, WatchPage } from './ui/Watch'
 import { IconButton, Modal } from './ui/Common'
 import { Engines } from './ui/Engines'
@@ -37,8 +37,9 @@ export default function App() {
   const [settings, setSettings] = useStored('preferences', defaults, restoreSettings)
   const [presets, setPresets] = useStored('presets', initialPresets)
   const [formatCategories, setFormatCategories] = useStored('formatCategories',defaultFormatCategories,restoreFormatCategories)
-  const [sidebarCollapsed,setSidebarCollapsed] = useStored('sidebarCollapsed',false)
   const [mobileNavOpen,setMobileNavOpen] = useState(false)
+  const closeNavigation=useCallback(()=>setMobileNavOpen(false),[])
+  const toggleNavigation=useCallback(()=>setMobileNavOpen(open=>!open),[])
   const [history, setHistory] = useState<RecordItem[]>([])
   const rank = useMemo(() => formatRanking(settings.smartWheel ? history : []), [settings.smartWheel, history])
   const [modal, setModal] = useState<'tools' | 'formats' | 'support' | 'help' | 'url' | 'wheel'>()
@@ -48,7 +49,7 @@ export default function App() {
   const [drag, setDrag] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
   const [busy, setBusy] = useState(0)
-  const [activity, setActivity] = useState<Record<string,number>>({})
+  const [progressNotice,setProgressNotice] = useState<ProgressNotice>()
   const [toast, setToast] = useState('')
   const [updateTag, setUpdateTag] = useState('')
   const announcedUpdate = useRef('')
@@ -58,14 +59,31 @@ export default function App() {
   const directory = useRef<HTMLInputElement>(null)
   const actionRef = useRef<RadialAction | undefined>(undefined)
   const timer = useRef(0)
+  const progressTimer = useRef(0)
+  const dismissedProgress = useRef<string | undefined>(undefined)
   const notify = useCallback((text: string) => {
     setToast(text); clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setToast(''), 4300)
   }, [])
+  const publishProgress = useCallback((notice:ProgressNotice) => {
+    if(dismissedProgress.current===notice.id)return
+    if(dismissedProgress.current)dismissedProgress.current=undefined
+    clearTimeout(progressTimer.current)
+    setProgressNotice(notice)
+    if(desktop){
+      const accent=getComputedStyle(document.documentElement).getPropertyValue('--brand').trim()
+      send(notice.state==='working'?'activityProgress':'activityState',{...notice,accent,dark:settings.dark})
+    }
+    if(notice.state!=='working')progressTimer.current=window.setTimeout(()=>{
+      setProgressNotice(current=>current?.id===notice.id?undefined:current)
+      if(desktop)send('activityState',{id:notice.id,state:'dismiss'})
+    },2500)
+  },[settings.dark])
+  useEffect(()=>()=>clearTimeout(progressTimer.current),[])
   useEffect(()=>{
     if(!splash)return
     try{sessionStorage.setItem('alg.splash.seen','true')}catch{/* Storage may be disabled in private contexts. */}
-    const timeout=window.setTimeout(()=>setSplash(false),4000)
+    const timeout=window.setTimeout(()=>setSplash(false),5000)
     return()=>window.clearTimeout(timeout)
   },[splash])
   const close = () => { setModal(undefined); setWheel(undefined); actionRef.current = undefined }
@@ -193,22 +211,24 @@ export default function App() {
     let error = jobs.find(j => j.error)?.error
     const batch = native?.batch || uid()
     const progress = new Map(jobs.filter(j => !j.error).map(j => [j.id,0]))
-    let last = -1, total = 0
+    const fileLabel=files.length>1?`${files[0].name} (+${files.length-1})`:files[0]?.name||'الملف'
+    const outputTarget=jobs[0]?.target||target||tool
+    let total=0,lastPercent=0
+    publishProgress({id:batch,fileName:fileLabel,target:outputTarget,percent:0,state:'working'})
     try {
       const result = await runBatch(jobs,tool,{...toolDefaults(tool,settings.strip), ...preset?.options},settings,(ids, patch) => {
         if (patch.error) error = patch.error
         if (patch.progress === undefined) return
-        const value = patch.status === 'error' ? 100 : patch.progress
+        const value = Math.max(0,Math.min(100,patch.progress))
         for (const id of ids) {
           total += value - (progress.get(id) || 0)
           progress.set(id,value)
         }
-        const percent = Math.round(total/progress.size)
-        if (percent === last) return
-        last = percent
-        if (native?.radial) send('wheelProgress', {batch,percent})
-        if (desktop) send('activityProgress',{percent})
-        if (!native?.batch) setActivity(prev => ({...prev, [batch]:percent}))
+        const percent=progress.size?Math.round(total/progress.size):0
+        if(percent===lastPercent)return
+        lastPercent=percent
+        const active=jobs.find(job=>ids.includes(job.id))
+        publishProgress({id:batch,fileName:active?.file.name||fileLabel,target:active?.target||outputTarget,percent,state:'working'})
       },undefined, native?.watch)
       if (result.length) {
         finished(result)
@@ -217,12 +237,10 @@ export default function App() {
           else download(await resultsZip(result), 'ALG-Convert.zip')
         }
       }
-      notify(error || 'اكتمل التحويل وحُفظت النتائج.')
-    } catch (err) { error = message(err); notify(error) }
+    } catch (err) { error = message(err) }
     finally {
+      publishProgress({id:batch,fileName:fileLabel,target:outputTarget,percent:error?lastPercent:100,state:error?'error':'success',message:error?message(error):undefined})
       if (native?.batch) send('completed', {batch:native.batch, error})
-      else setActivity(prev => {const next = {...prev}; delete next[batch]; return next})
-      if (desktop) send('activityProgress',{percent:-1})
       setBusy(b => b-1)
     }
   }
@@ -258,6 +276,15 @@ export default function App() {
   useEffect(() => {
     if (!desktop) return
     return listen(async event => {
+      if(event.kind==='progressDismiss'){
+        const id=event.id
+        if(id){
+          dismissedProgress.current=id
+          clearTimeout(progressTimer.current)
+          setProgressNotice(current=>current?.id===id?undefined:current)
+        }
+        return
+      }
       if (event.kind === 'notice') return notify(event.text || '')
       if (event.kind === 'fullscreen') return setFullscreen(event.text === 'true')
       if (event.kind === 'link') {
@@ -339,14 +366,20 @@ export default function App() {
     }
   })
   const historyProps = {items:history, more: () => go('history'), remove: removeHistory, start: () => choose(), undo: undoRecord}
-  const working = Object.values(activity)
+  const dismissProgress=()=>{
+    clearTimeout(progressTimer.current)
+    const id=progressNotice?.id
+    if(id)dismissedProgress.current=id
+    setProgressNotice(undefined)
+    if(desktop&&id)send('activityState',{id,state:'dismiss'})
+  }
   return <>
-    <div className={'app-shell'+(sidebarCollapsed?' sidebar-collapsed':'')}>
-      <Sidebar page={page} go={go} open={mobileNavOpen} closeMobile={()=>setMobileNavOpen(false)} collapsed={sidebarCollapsed} toggleCollapsed={()=>setSidebarCollapsed(value=>!value)}/>
+    <div className="app-shell">
+      <Sidebar page={page} go={go} open={mobileNavOpen} closeMobile={closeNavigation}/>
       <div className="app-content">
         <Topbar page={page} go={go} settings={settings} toggleDark={() => setSettings(prev=>({...prev,dark:!prev.dark}))}
           changeAppTheme={appTheme=>setSettings(prev=>({...prev,appTheme}))} fullscreen={fullscreen} toggleFull={toggleFull}
-          help={() => setModal('help')} mobileNavOpen={mobileNavOpen} toggleNav={()=>setMobileNavOpen(value=>!value)}/>
+          help={() => setModal('help')} mobileNavOpen={mobileNavOpen} toggleNav={toggleNavigation}/>
         <motion.main className={'page ' + page} key={page} initial={{opacity:.35,y:5}} animate={{opacity:1,y:0}} transition={{duration:.2}}>
           {page === 'home' && <>
             <Dashboard choose={folder => {actionRef.current = undefined; void choose(folder)}} showLink={() => { setUrl(''); setModal('url') }} selectTool={openTool} showAll={() => setModal('tools')}
@@ -368,7 +401,7 @@ export default function App() {
       </div>
     </div>
     {session && <Queue key={session.tool} session={session} choose={() => choose()} mergeImages={files=>setSession({tool:'merge',files})}
-      settings={settings} presets={presets} close={closeSession} finished={finished} notify={notify} drag={drag}/>}
+      settings={settings} presets={presets} close={closeSession} finished={finished} notify={notify} publishProgress={publishProgress} drag={drag}/>}
     {modal === 'tools' && <ToolsModal close={close} onSelect={openTool}/>}
     {modal === 'formats' && <FormatsModal close={close} categories={formatCategories}/>}
     {(modal === 'help' || modal === 'support') && <Help support={modal === 'support'} radial={radial} close={close} shortcut={settings.shortcut}/>}
@@ -383,9 +416,7 @@ export default function App() {
       setSettings(prev => ({...prev,wheel:next})); closeEditor(); notify('تم حفظ إعدادات الدائرة.')
     }}/>}
     {wheel && modal !== 'wheel' && <Radial rank={rank} wheel={wheel} presets={presets} settings={settings} close={close} customize={customize} toggle={() => setWheel(prev => prev && {...prev,more:!prev.more})} choose={selectWheel}/>}
-    <AnimatePresence>{working.length > 0 && <motion.div className="wheel-status" initial={false} exit={{opacity:0}} transition={{duration:.3}}>
-      <WheelFace appearance={settings.wheel} dark={settings.dark} compact progress={Math.round(working.reduce((a,b) => a+b,0)/working.length)}/>
-    </motion.div>}</AnimatePresence>
+    <ProgressToast notice={progressNotice} dismiss={dismissProgress}/>
     <AnimatePresence>{toast && <motion.div key={toast} role="status" className="toast" initial={{y:15,opacity:0}} animate={{y:0,opacity:1}} exit={{y:10,opacity:0}}><Info size={18}/>{toast}{undoToast?.undoToken && <button className="text-link" onClick={()=>void undoRecord(undoToast)}><Undo2 size={16}/>تراجع</button>}<IconButton label="إخفاء الإشعار" onClick={() => setToast('')}><X size={16}/></IconButton></motion.div>}</AnimatePresence>
     <SplashScreen visible={splash}/>
     <input type="file" ref={input} multiple hidden aria-label="الملفات" onChange={e => { accept(Array.from(e.target.files || [])); e.target.value = '' }}/>

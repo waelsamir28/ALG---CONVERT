@@ -45,7 +45,7 @@ export function GlassMenu({items,appearance,dark,more,source,preview,progress,op
         return <button type="button" key={`${item.action.tool}-${item.action.target||item.action.preset?.id||item.label}-${index}`}
           className="glass-menu-action" title={item.label} aria-label={item.label}
           data-wheel={!preview?JSON.stringify(item.action):undefined}
-          style={{'--item-color':palette.colors[index%palette.colors.length]} as CSSProperties}
+          style={{'--item-color':palette.colors[index%palette.colors.length],'--stagger':`${Math.round(appearance.duration*.34*index/items.length)}ms`} as CSSProperties}
           onClick={()=>onChoose?.(item.action,item.label)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path}/></svg>
           <span>{item.label}</span><ChevronLeft className="glass-menu-chevron" size={15}/>
