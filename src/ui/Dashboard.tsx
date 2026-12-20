@@ -150,6 +150,15 @@ export function Dashboard({ choose, showLink, selectTool, showAll, settings, rad
         </div>
       </div>
     </section>
+    <section className="home-feature-banner" aria-label="تحويل محلي وآمن">
+      <img className="home-feature-art" src="./art/home-banner.png" alt="" aria-hidden="true"/>
+      <div className="home-feature-copy">
+        <span className="home-feature-badge"><ShieldCheck size={15}/>خصوصيتك أولًا</span>
+        <h2>ملفاتك تظل على جهازك</h2>
+        <p>حوّل صورك ومستنداتك بلا رفع إلى الإنترنت.</p>
+        <button className="home-feature-cta" type="button" onClick={formats}>استكشف الصيغ<ArrowLeft size={16}/></button>
+      </div>
+    </section>
     <section className="home-section">
       <div className="section-heading"><h2>أدوات سريعة</h2><button className="text-link" onClick={showAll}>جميع الأدوات<ArrowLeft size={17}/></button></div>
       <div className="quick-grid">
