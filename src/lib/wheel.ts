@@ -8,6 +8,7 @@ export const themes = {
 } as const
 export const shapes = {
   ring: 'حلقة', petals: 'بتلات', 'glass-petals': 'بتلات زجاجية', circles: 'دوائر', rounded: 'مربعات مستديرة', hexagon: 'أشكال سداسية', tiles: 'مربعات',
+  triangle: 'مثلثات', diamond: 'معيّنات', star: 'نجوم', scallops: 'أصداف',
 }
 export const entrances = { grow: 'تمدد', spring: 'توسع مرن', spiral: 'ازدهار حلزوني', spin: 'دوران', cascade: 'موجة متتابعة', fade: 'تلاشٍ', none: 'بدون حركة' }
 export const effects = { orbit: 'مدار ضوئي', pulse: 'نبض', glow: 'نبض ضوئي', wave: 'موجة', none: 'بدون حركة' }
@@ -105,6 +106,15 @@ function outline(style: WheelStyle, angle: number, count: number, inner: number,
     const radius = inner + (outer-inner)*t
     return point(angle + (t-.5)*bend + side*(half-gap/(2*radius)), radius)
   }
+  if (style.shape === 'scallops') {
+    const bumps = 3, depth = .14
+    let path = `M${at(0,-1)} L${at(1,-1)}`
+    for (let k = 0; k < bumps; k++) {
+      const s0 = -1 + 2*k/bumps, s1 = -1 + 2*(k+1)/bumps
+      path += ` Q${at(1+depth,(s0+s1)/2)} ${at(1,s1)}`
+    }
+    return path + ` L${at(0,1)} A${inner},${inner} 0 0 0 ${at(0,-1)} Z`
+  }
   if (petal) {
     const side = .09 + .35 * round
     const end = .32 + .49 * round
@@ -121,10 +131,11 @@ function outline(style: WheelStyle, angle: number, count: number, inner: number,
 export function wheelGeometry(style: WheelStyle, count: number) {
   const tileShape = style.shape === 'tiles' || style.shape === 'rounded'
   const circleShape = style.shape === 'circles'
+  const polygonSides = style.shape === 'triangle' ? 3 : style.shape === 'diamond' ? 4 : style.shape === 'star' ? 10 : style.shape === 'hexagon' ? 6 : 0
   const gap = style.gap * 360 / style.size
   const middle = tileShape ? 128 : 172 - style.thickness*1.8
   const baseWidth = Math.min(2*middle*Math.sin(Math.PI/count)/Math.SQRT2,74)-gap*.64-(28-style.thickness)*1.55
-  const width = tileShape ? baseWidth : circleShape || style.shape === 'hexagon' ? Math.min(76,baseWidth) : style.thickness*3.6
+  const width = tileShape ? baseWidth : circleShape || polygonSides ? Math.min(76,baseWidth) : style.thickness*3.6
   const hub = tileShape ? Math.min(82,middle-width*.71-4) : middle-width/2-6
   const parts = Array.from({length:count}, (_, i) => {
     const angle = i * 2*Math.PI/count + style.angle*radians
@@ -133,11 +144,13 @@ export function wheelGeometry(style: WheelStyle, count: number) {
     if(circleShape){
       const radius=tidy(width*.47)
       d=`M${tidy(x-radius)} ${tidy(y)} A${radius} ${radius} 0 1 0 ${tidy(x+radius)} ${tidy(y)} A${radius} ${radius} 0 1 0 ${tidy(x-radius)} ${tidy(y)} Z`
-    }else if(style.shape==='hexagon'){
-      const radius=width*.55
-      const corners=Array.from({length:6},(_,corner)=>{
-        const theta=angle-Math.PI/2+corner*Math.PI/3
-        return [tidy(x+Math.cos(theta)*radius),tidy(y+Math.sin(theta)*radius)]
+    }else if(polygonSides){
+      const radius=width*(style.shape==='triangle'?.74:style.shape==='diamond'?.66:style.shape==='star'?.62:.55)
+      const corners=Array.from({length:polygonSides},(_,corner)=>{
+        const step=2*Math.PI/polygonSides
+        const reach=style.shape==='star'&&corner%2?radius*.48:radius
+        const theta=angle-Math.PI/2+(style.shape==='star'?.32:0)+corner*step
+        return [tidy(x+Math.cos(theta)*reach),tidy(y+Math.sin(theta)*reach)]
       })
       d=`M${corners[0].join(' ')} ${corners.slice(1).map(([cx,cy])=>`L${cx} ${cy}`).join(' ')} Z`
     }
