@@ -6,3 +6,4 @@ desktop/**/obj/
 artifacts/
 *.user
 .vs/
+.env
