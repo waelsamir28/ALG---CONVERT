@@ -1,3 +1,5 @@
+# wheel.ts
+
 export const themes = {
   colorful: { name: 'ألوان لطيفة', accent: '#6248c8', colors: ['#087f7d', '#176bb6', '#6242b1', '#b53a60', '#117953', '#985906', '#2059a3', '#ab2f6d'] },
   ocean: { name: 'المحيط', accent: '#2361e8', colors: ['#2486f8', '#3e64ef', '#584ee6', '#385de7', '#226fec', '#107fd7', '#0496c9', '#0d8ceb'] },
@@ -7,42 +9,30 @@ export const themes = {
   sandy: { name: 'رملي', accent: '#a06b2f', colors: ['#d9a05b', '#c98a3e', '#b6762f', '#d4a168', '#e0b072', '#c2873b', '#aa6a2a', '#d39a4f'] },
   neon: { name: 'نيون', accent: '#3dffa0', colors: ['#39ff88', '#2bf5e5', '#27c8ff', '#2f7bff', '#f5e13b', '#ff9d2b', '#ff4d6b', '#7dff4f'] },
   midnight: { name: 'الليل', accent: '#75e5ff', colors: ['#25395f', '#263059', '#29234d', '#201e43', '#16203a', '#102741', '#133452', '#1b3f5f'] },
-} as const
-export const shapes = {
+} as constexport const shapes = {
   ring: 'حلقة', petals: 'بتلات', 'glass-petals': 'بتلات زجاجية', circles: 'دوائر', rounded: 'مربعات مستديرة', hexagon: 'أشكال سداسية', tiles: 'مربعات',
   triangle: 'مثلثات', diamond: 'معيّنات', star: 'نجوم', scallops: 'أصداف', hearts: 'قلوب', clover: 'ورق شجر',
-}
-export const entrances = { grow: 'تمدد', spring: 'توسع مرن', spiral: 'ازدهار حلزوني', spin: 'دوران', cascade: 'موجة متتابعة', fade: 'تلاشٍ', none: 'بدون حركة' }
-export const effects = { orbit: 'مدار ضوئي', pulse: 'نبض', glow: 'نبض ضوئي', wave: 'موجة', none: 'بدون حركة' }
-export const easing = {
+}export const entrances = { grow: 'تمدد', spring: 'توسع مرن', spiral: 'ازدهار حلزوني', spin: 'دوران', cascade: 'موجة متتابعة', fade: 'تلاشٍ', none: 'بدون حركة' }export const effects = { orbit: 'مدار ضوئي', pulse: 'نبض', glow: 'نبض ضوئي', wave: 'موجة', none: 'بدون حركة' }export const easing = {
   smooth: {name: 'سلس', curve: [0.2, 0.75, 0.25, 1]},
   linear: {name: 'خطي', curve: [0, 0, 1, 1]},
   spring: {name: 'مرن', curve: [0.3, 1.5, 0.5, 1]},
 }
-
-// Ranges are shared by the sliders and by migration of locally saved settings.
-export const ranges = {
+// Ranges are shared by the sliders and by migration of locally saved settings.export const ranges = {
   size: [280, 440, 10], thickness: [19, 28, 1], gap: [0, 14, 1],
   rounding: [0, 100, 1], bend: [-22, 22, 1], angle: [-180, 180, 1],
   duration: [150, 1000, 50], speed: [0.5, 2, 0.25], buttonHeight: [48, 88, 2],
-} as const
-export type WheelMetric = keyof typeof ranges
-export type WheelStyle = Record<WheelMetric, number> & {
+} as constexport type WheelMetric = keyof typeof rangesexport type WheelStyle = Record<WheelMetric, number> & {
   theme: keyof typeof themes; shape: keyof typeof shapes; entrance: keyof typeof entrances
   effect: keyof typeof effects; easing: keyof typeof easing; hover: boolean; rainbow: boolean; autoFit: boolean
   mode: 'circle' | 'glass'; buttonShape: 'rounded' | 'pill' | 'square'; columns: number
-}
-export const wheelDefaults: WheelStyle = {
+}export const wheelDefaults: WheelStyle = {
   theme: 'colorful', shape: 'petals', size: 360, thickness: 25, gap: 7, rounding: 64, bend: 0, angle: 0,
   entrance: 'spin', effect: 'orbit', easing: 'smooth', duration: 400, speed: 1, hover: true, rainbow: false, autoFit: false,
   mode: 'circle', buttonShape: 'rounded', columns: 2, buttonHeight: 62,
-}
-const previousWheelDefaults = {
+}const previousWheelDefaults = {
   theme: 'ocean', shape: 'ring', size: 360, thickness: 25, gap: 5, rounding: 32, bend: 0, angle: 0,
   entrance: 'spin', effect: 'orbit', easing: 'smooth', duration: 400, speed: 1, hover: true,
-}
-export const themeKeys = Object.keys(themes) as WheelStyle['theme'][]
-export function wheelPreferences(saved?: Partial<WheelStyle>): WheelStyle {
+}export const themeKeys = Object.keys(themes) as WheelStyle['theme'][]export function wheelPreferences(saved?: Partial<WheelStyle>): WheelStyle {
   const style = {...wheelDefaults}
   if (!saved) return style
   // Upgrade an untouched default wheel to the newly selected colorful petal design,
@@ -69,7 +59,6 @@ export function wheelPreferences(saved?: Partial<WheelStyle>): WheelStyle {
   }
   return style
 }
-
 export function wheelPalette(style: WheelStyle, dark: boolean) {
   const theme = themes[style.theme]
   const night = style.theme === 'midnight'
@@ -85,14 +74,8 @@ export function wheelPalette(style: WheelStyle, dark: boolean) {
     colors: theme.colors,
   }
 }
-
-const radians = Math.PI / 180
-const tidy = (n: number) => +n.toFixed(2)
-const point = (angle: number, radius: number) => [tidy(180 + Math.sin(angle) * radius), tidy(180 - Math.cos(angle) * radius)]
-
-// SVG and WPF both accept these path commands. Build the geometry only once,
-// including the true clickable contour of each rounded or swept sector.
-function outline(style: WheelStyle, angle: number, count: number, inner: number, outer: number, gap: number) {
+const radians = Math.PI / 180const tidy = (n: number) => +n.toFixed(2)const point = (angle: number, radius: number) => [tidy(180 + Math.sin(angle) * radius), tidy(180 - Math.cos(angle) * radius)]
+// SVG and WPF both accept these path commands. Build the geometry only once,// including the true clickable contour of each rounded or swept sector.function outline(style: WheelStyle, angle: number, count: number, inner: number, outer: number, gap: number) {
   const round = style.rounding / 100
   const bend = style.bend * radians
   const mid = (inner + outer) / 2
@@ -136,7 +119,6 @@ function outline(style: WheelStyle, angle: number, count: number, inner: number,
   const c = s + (1-2*s)/3
   return `M${at(1,-a)} A${outer},${outer} 0 0 1 ${at(1,a)} Q${at(1,1)} ${at(1-s,1)} C${at(1-c,1)} ${at(c,1)} ${at(s,1)} Q${at(0,1)} ${at(0,b)} A${inner},${inner} 0 0 0 ${at(0,-b)} Q${at(0,-1)} ${at(s,-1)} C${at(c,-1)} ${at(1-c,-1)} ${at(1-s,-1)} Q${at(1,-1)} ${at(1,-a)} Z`
 }
-
 export function wheelGeometry(style: WheelStyle, count: number) {
   const tileShape = style.shape === 'tiles' || style.shape === 'rounded'
   const circleShape = style.shape === 'circles'
@@ -151,7 +133,8 @@ export function wheelGeometry(style: WheelStyle, count: number) {
   const parts = Array.from({length:count}, (_, i) => {
     const angle = i * 2*Math.PI/count + style.angle*radians
     const [x,y] = point(angle,middle)
-    const d = outline(style,angle,count,tidy(middle-width/2),tidy(middle+width/2),gap)
+    // Changed from `const` to `let` so circle and polygon shapes can override the default outline path
+    let d = outline(style,angle,count,tidy(middle-width/2),tidy(middle+width/2),gap)
     if(circleShape){
       const radius=tidy(width*.47)
       d=`M${tidy(x-radius)} ${tidy(y)} A${radius} ${radius} 0 1 0 ${tidy(x+radius)} ${tidy(y)} A${radius} ${radius} 0 1 0 ${tidy(x-radius)} ${tidy(y)} Z`
@@ -169,3 +152,5 @@ export function wheelGeometry(style: WheelStyle, count: number) {
   })
   return {hub:tidy(hub), parts, scale:tidy(tileShape ? Math.min(1,width/62) : Math.min(1, width/80))}
 }
+
+
