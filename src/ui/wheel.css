@@ -81,6 +81,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .wheel-face.lift .sector:is(.active,:focus-visible) .sector-content {transform: translate(var(--sx),var(--sy));}
+  .wheel-face.lift .sector:is(.active,:focus-visible) .sector-fill {animation:sector-sheen 1.15s ease-in-out infinite;}
   .enter-grow .dial-motion {animation:dial-open var(--duration) var(--curve) both;}
   .enter-spin .dial-motion {animation:dial-spin var(--duration) var(--curve) both;}
   .enter-spring .dial-motion {animation:dial-spring-pop var(--duration) cubic-bezier(.2,1.5,.35,1) both;}
@@ -103,6 +104,7 @@
 @keyframes dial-wave {0%,50%,100% {opacity:1;transform:scale(1);}25% {opacity:.52;transform:scale(1.044);}}
 @keyframes dial-pulse {0%,100% {opacity:.69;transform:scale(.975);}50% {opacity:1;transform:scale(1.04);}}
 @keyframes dial-glow {0%,100%{filter:drop-shadow(0 0 2px color-mix(in srgb,var(--dial-halo) 27%,transparent));}50%{filter:drop-shadow(0 0 18px color-mix(in srgb,var(--dial-halo) 54%,transparent));}}
+@keyframes sector-sheen {0%,100%{filter:brightness(1);}50%{filter:brightness(1.22) saturate(1.15);}}
 @media(prefers-reduced-motion:reduce){
   .wheel-face *, .glass-menu, .glass-menu * {animation:none!important;transition:none!important;}
 }

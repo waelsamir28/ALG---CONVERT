@@ -4,11 +4,13 @@ export const themes = {
   aurora: { name: 'الشفق', accent: '#8d40de', colors: ['#8855f2', '#7242df', '#8c33cf', '#be30bb', '#e03287', '#d135a4', '#be49cd', '#9b52ed'] },
   jade: { name: 'الزمرد', accent: '#058269', colors: ['#04a87a', '#099b67', '#008361', '#00786d', '#007f87', '#008ea0', '#00a09e', '#06a98d'] },
   sunset: { name: 'الغروب', accent: '#d24438', colors: ['#f07321', '#ee5923', '#e54136', '#d92e50', '#cd3068', '#e63b56', '#ec4d37', '#ee6e20'] },
+  sandy: { name: 'رملي', accent: '#a06b2f', colors: ['#d9a05b', '#c98a3e', '#b6762f', '#d4a168', '#e0b072', '#c2873b', '#aa6a2a', '#d39a4f'] },
+  neon: { name: 'نيون', accent: '#3dffa0', colors: ['#39ff88', '#2bf5e5', '#27c8ff', '#2f7bff', '#f5e13b', '#ff9d2b', '#ff4d6b', '#7dff4f'] },
   midnight: { name: 'الليل', accent: '#75e5ff', colors: ['#25395f', '#263059', '#29234d', '#201e43', '#16203a', '#102741', '#133452', '#1b3f5f'] },
 } as const
 export const shapes = {
   ring: 'حلقة', petals: 'بتلات', 'glass-petals': 'بتلات زجاجية', circles: 'دوائر', rounded: 'مربعات مستديرة', hexagon: 'أشكال سداسية', tiles: 'مربعات',
-  triangle: 'مثلثات', diamond: 'معيّنات', star: 'نجوم', scallops: 'أصداف',
+  triangle: 'مثلثات', diamond: 'معيّنات', star: 'نجوم', scallops: 'أصداف', hearts: 'قلوب', clover: 'ورق شجر',
 }
 export const entrances = { grow: 'تمدد', spring: 'توسع مرن', spiral: 'ازدهار حلزوني', spin: 'دوران', cascade: 'موجة متتابعة', fade: 'تلاشٍ', none: 'بدون حركة' }
 export const effects = { orbit: 'مدار ضوئي', pulse: 'نبض', glow: 'نبض ضوئي', wave: 'موجة', none: 'بدون حركة' }
@@ -27,12 +29,12 @@ export const ranges = {
 export type WheelMetric = keyof typeof ranges
 export type WheelStyle = Record<WheelMetric, number> & {
   theme: keyof typeof themes; shape: keyof typeof shapes; entrance: keyof typeof entrances
-  effect: keyof typeof effects; easing: keyof typeof easing; hover: boolean
+  effect: keyof typeof effects; easing: keyof typeof easing; hover: boolean; rainbow: boolean; autoFit: boolean
   mode: 'circle' | 'glass'; buttonShape: 'rounded' | 'pill' | 'square'; columns: number
 }
 export const wheelDefaults: WheelStyle = {
   theme: 'colorful', shape: 'petals', size: 360, thickness: 25, gap: 7, rounding: 64, bend: 0, angle: 0,
-  entrance: 'spin', effect: 'orbit', easing: 'smooth', duration: 400, speed: 1, hover: true,
+  entrance: 'spin', effect: 'orbit', easing: 'smooth', duration: 400, speed: 1, hover: true, rainbow: false, autoFit: false,
   mode: 'circle', buttonShape: 'rounded', columns: 2, buttonHeight: 62,
 }
 const previousWheelDefaults = {
@@ -55,6 +57,8 @@ export function wheelPreferences(saved?: Partial<WheelStyle>): WheelStyle {
   style.effect = pick(saved.effect, effects, style.effect)
   style.easing = pick(saved.easing, easing, style.easing)
   if (typeof saved.hover === 'boolean') style.hover = saved.hover
+  if (typeof saved.rainbow === 'boolean') style.rainbow = saved.rainbow
+  if (typeof saved.autoFit === 'boolean') style.autoFit = saved.autoFit
   style.mode = pick(saved.mode, {circle: true, glass: true}, style.mode)
   style.buttonShape = pick(saved.buttonShape, {rounded: true, pill: true, square: true}, style.buttonShape)
   if (typeof saved.columns === 'number' && Number.isFinite(saved.columns)) style.columns = Math.max(1, Math.min(4, Math.round(saved.columns)))
@@ -115,6 +119,11 @@ function outline(style: WheelStyle, angle: number, count: number, inner: number,
     }
     return path + ` L${at(0,1)} A${inner},${inner} 0 0 0 ${at(0,-1)} Z`
   }
+  if (style.shape === 'hearts' || style.shape === 'clover') {
+    const leaf = style.shape === 'clover'
+    const lobe = leaf ? .5 : .62, tip = leaf ? .42 : .56
+    return `M${at(0,1)} C${at(1,tip)} ${at(1,1)} ${at(.5,1)} C${at(1+lobe,1)} ${at(1+lobe,-1)} ${at(.5,-1)} C${at(.5-lobe,-1)} ${at(0-lobe,1)} ${at(-.5,1)} C${at(-1+lobe,1)} ${at(1-lobe,-1)} ${at(0,-1)} C${at(-1+lobe,-1)} ${at(1-lobe,1)} ${at(0,1)} Z`
+  }
   if (petal) {
     const side = .09 + .35 * round
     const end = .32 + .49 * round
@@ -133,14 +142,16 @@ export function wheelGeometry(style: WheelStyle, count: number) {
   const circleShape = style.shape === 'circles'
   const polygonSides = style.shape === 'triangle' ? 3 : style.shape === 'diamond' ? 4 : style.shape === 'star' ? 10 : style.shape === 'hexagon' ? 6 : 0
   const gap = style.gap * 360 / style.size
-  const middle = tileShape ? 128 : 172 - style.thickness*1.8
-  const baseWidth = Math.min(2*middle*Math.sin(Math.PI/count)/Math.SQRT2,74)-gap*.64-(28-style.thickness)*1.55
-  const width = tileShape ? baseWidth : circleShape || polygonSides ? Math.min(76,baseWidth) : style.thickness*3.6
+  // With many options, slim the ring so sectors stay readable instead of crowding.
+  const thickness = style.autoFit && count > 6 ? Math.max(19,style.thickness-(count-6)*1.5) : style.thickness
+  const middle = tileShape ? 128 : 172 - thickness*1.8
+  const baseWidth = Math.min(2*middle*Math.sin(Math.PI/count)/Math.SQRT2,74)-gap*.64-(28-thickness)*1.55
+  const width = tileShape ? baseWidth : circleShape || polygonSides ? Math.min(76,baseWidth) : thickness*3.6
   const hub = tileShape ? Math.min(82,middle-width*.71-4) : middle-width/2-6
   const parts = Array.from({length:count}, (_, i) => {
     const angle = i * 2*Math.PI/count + style.angle*radians
     const [x,y] = point(angle,middle)
-    let d = outline(style,angle,count,tidy(middle-width/2),tidy(middle+width/2),gap)
+    const d = outline(style,angle,count,tidy(middle-width/2),tidy(middle+width/2),gap)
     if(circleShape){
       const radius=tidy(width*.47)
       d=`M${tidy(x-radius)} ${tidy(y)} A${radius} ${radius} 0 1 0 ${tidy(x+radius)} ${tidy(y)} A${radius} ${radius} 0 1 0 ${tidy(x-radius)} ${tidy(y)} Z`

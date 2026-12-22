@@ -131,6 +131,8 @@ export function WheelEditor({rank, settings, presets, close, save}: {
             </div>
           </div>
           <div className="dial-hover-option"><span>تحريك القطاع عند المرور عليه</span><Switch label="تحريك القطاع عند المرور عليه" checked={draft.hover} onChange={hover => update({hover})}/></div>
+          <div className="dial-hover-option"><span>تدرج قوس قزح بين القطاعات</span><Switch label="تدرج قوس قزح بين القطاعات" checked={draft.rainbow} onChange={rainbow => {update({rainbow}); replay()}}/></div>
+          <div className="dial-hover-option"><span>سماكة تلقائية حسب عدد الخيارات</span><Switch label="سماكة تلقائية حسب عدد الخيارات" checked={draft.autoFit} onChange={autoFit => {update({autoFit}); replay()}}/></div>
           {reduced && <small className="muted">الحركة متوقفة لأن تقليل الحركة مفعّل في النظام.</small>}
         </div>}
       </section>

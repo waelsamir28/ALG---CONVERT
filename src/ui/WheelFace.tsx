@@ -62,6 +62,18 @@ export function ThemeMark({theme, size = 52, appearance}: {theme: WheelStyle['th
   </svg>
 }
 
+// Rainbow mode rotates each sector's base color around the color wheel by its position,
+// so adjacent sectors sweep through the full spectrum around the dial.
+function mixHue(hex: string, t: number) {
+  const value = hex.replace('#','')
+  const full = value.length === 3 ? value.split('').map(ch => ch+ch).join('') : value
+  const [r,g,b] = [0,2,4].map(i => parseInt(full.slice(i,i+2),16)/255)
+  const max = Math.max(r,g,b), min = Math.min(r,g,b), delta = max-min
+  const hue = delta ? max===r ? ((g-b)/delta)%6 : max===g ? (b-r)/delta+2 : (r-g)/delta+4 : 0
+  const sat = delta ? delta/(1-Math.abs(max+min-1)) : 0
+  return `hsl(${Math.round(((hue+t*6)%6)*60)} ${Math.round(sat*100)}% ${Math.round((max+min)/2*100)}%)`
+}
+
 type FaceProps = {
   appearance: WheelStyle; dark: boolean; items?: WheelItem[]; more?: boolean; source?: string
   onChoose?: (action: RadialAction, label: string) => void; toggle?: () => void; preview?: boolean
@@ -87,7 +99,7 @@ export function WheelFace({appearance: v, dark, items, more, source, onChoose, t
     role={compact ? 'img' : 'group'} aria-label={working ? `جارٍ التحويل ${progress}%` : more ? 'أدوات سريعة' : 'صيغ التحويل'}>
     <defs>
       {palette.colors.map((color, i) => <linearGradient key={color+i} id={`${id}-s${i}`} x1=".22" y1="0" x2=".78" y2="1">
-        <stop stopColor={color}/><stop offset="1" stopColor={palette.colors[(i+1)%8]}/>
+        <stop stopColor={v.rainbow ? mixHue(color, i/count) : color}/><stop offset="1" stopColor={palette.colors[(i+1)%8]}/>
       </linearGradient>)}
       <linearGradient id={`${id}-logo`} x2=".9" y2=".4">
         <stop stopColor={palette.colors[6]}/><stop offset="1" stopColor={palette.accent}/>
