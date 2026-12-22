@@ -1,5 +1,3 @@
-# wheel.ts
-
 export const themes = {
   colorful: { name: 'ألوان لطيفة', accent: '#6248c8', colors: ['#087f7d', '#176bb6', '#6242b1', '#b53a60', '#117953', '#985906', '#2059a3', '#ab2f6d'] },
   ocean: { name: 'المحيط', accent: '#2361e8', colors: ['#2486f8', '#3e64ef', '#584ee6', '#385de7', '#226fec', '#107fd7', '#0496c9', '#0d8ceb'] },
