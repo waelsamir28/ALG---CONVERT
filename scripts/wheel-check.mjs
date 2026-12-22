@@ -1,5 +1,3 @@
-# wheel-check.mjs
-
 import assert from 'node:assert/strict'
 export async function checkWheel(page) {
   const editor = page.locator('.wheel-editor')
