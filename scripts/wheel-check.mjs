@@ -1,5 +1,6 @@
-import assert from 'node:assert/strict'
+# wheel-check.mjs
 
+import assert from 'node:assert/strict'
 export async function checkWheel(page) {
   const editor = page.locator('.wheel-editor')
   const button = (name, parent = editor) => parent.getByRole('button', {name,exact:true})
@@ -41,13 +42,13 @@ export async function checkWheel(page) {
   assert.equal(original.wheel.theme,'colorful')
   assert.equal(original.wheel.shape,'petals')
   const themes = editor.locator('.dial-themes button')
-  assert.equal(await themes.count(),6)
+  assert.equal(await themes.count(),8)
   const colors = new Set()
   for (const theme of await themes.all()) {
     await theme.click()
     colors.add(await face.locator('stop').first().getAttribute('stop-color'))
   }
-  assert.equal(colors.size,6)
+  assert.equal(colors.size,8)
   const layouts = new Set()
   for (const name of ['مربعات','حلقة','بتلات']) {
     await click(name); layouts.add(await path())
@@ -126,5 +127,7 @@ export async function checkWheel(page) {
   await page.setViewportSize({width:1350,height:820})
   await navigate('الرئيسية')
   assert.deepEqual(await stored(),after)
-  console.log('Passed: 6 wheel themes, 3 layouts, curvature, animations, desktop/mobile preview, migration, persistence and cancellation.')
+  console.log('Passed: 8 wheel themes, 3 layouts, curvature, animations, desktop/mobile preview, migration, persistence and cancellation.')
 }
+
+
