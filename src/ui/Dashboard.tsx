@@ -176,7 +176,7 @@ export function Dashboard({ choose, showLink, selectTool, showAll, settings, rad
           <h2>الأكثر استخدامًا</h2>
           <p className="section-sub">وصول سريع لأدوات التحويل اليومية</p>
         </div>
-        <button className="text-link" onClick={showAll}>عرض القائمة الكاملة<ArrowLeft size={16}/></button>
+        <button className="text-link" onClick={showAll}>جميع الأدوات<ArrowLeft size={16}/></button>
       </div>
       <div className="quick-grid">
         {quickTools.map((t, i) => <button key={t} className="quick-tool" onClick={() => selectTool(t)} style={{animationDelay: `${i * 32}ms`}}>
