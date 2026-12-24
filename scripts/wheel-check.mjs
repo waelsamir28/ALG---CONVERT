@@ -53,7 +53,7 @@ export async function checkWheel(page) {
   }
   assert.equal(layouts.size,3)
   await click('الشفق')
-  for (const [label,val] of [['استدارة الزوايا',68],['انحناء القطاعات',14],['تباعد القطاعات',9],['زاوية البداية',-12],['سماكة الحلقة',24]]) {
+  for (const [label,val] of [['استدارة الزوايا',72],['انحناء القطاعات',14],['تباعد القطاعات',9],['زاوية البداية',-12],['سماكة الحلقة',24]]) {
     const before = await path()
     await slide(label,val)
     assert.notEqual(await path(),before)
@@ -98,7 +98,7 @@ export async function checkWheel(page) {
   assert.equal(await actual.locator('.sector-target').first().getAttribute('d'),expected)
   assert.equal(await actual.evaluate(el => el.clientWidth),400)
   const after = await stored()
-  assert.deepEqual(after.wheel,{theme:'aurora',shape:'petals',size:400,thickness:24,gap:9,rounding:68,bend:14,angle:-12,entrance:'cascade',effect:'wave',easing:'spring',duration:600,speed:1.5,hover:true,rainbow:false,autoFit:false,mode:'circle',buttonShape:'pill',columns:3,buttonHeight:70})
+  assert.deepEqual(after.wheel,{theme:'aurora',shape:'petals',size:400,thickness:24,gap:9,rounding:72,bend:14,angle:-12,entrance:'cascade',effect:'wave',easing:'spring',duration:600,speed:1.5,hover:true,rainbow:false,autoFit:false,mode:'circle',buttonShape:'pill',columns:3,buttonHeight:70})
   await page.locator('.customize-wheel').click()
   await click('استعادة الافتراضي')
   await click('إلغاء')
