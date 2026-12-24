@@ -418,7 +418,7 @@ export default function App() {
     {wheel && modal !== 'wheel' && <Radial rank={rank} wheel={wheel} presets={presets} settings={settings} close={close} customize={customize} toggle={() => setWheel(prev => prev && {...prev,more:!prev.more})} choose={selectWheel}/>}
     <ProgressToast notice={progressNotice} dismiss={dismissProgress}/>
     <AnimatePresence>{toast && <motion.div key={toast} role="status" className="toast" initial={{y:15,opacity:0}} animate={{y:0,opacity:1}} exit={{y:10,opacity:0}}><Info size={18}/>{toast}{undoToast?.undoToken && <button className="text-link" onClick={()=>void undoRecord(undoToast)}><Undo2 size={16}/>تراجع</button>}<IconButton label="إخفاء الإشعار" onClick={() => setToast('')}><X size={16}/></IconButton></motion.div>}</AnimatePresence>
-    <SplashScreen visible={splash}/>
+    <SplashScreen visible={splash} onSkip={() => setSplash(false)}/>
     <input type="file" ref={input} multiple hidden aria-label="الملفات" onChange={e => { accept(Array.from(e.target.files || [])); e.target.value = '' }}/>
     <input type="file" ref={directory} multiple hidden aria-label="المجلد" {...{webkitdirectory:''}} onChange={e => {accept(Array.from(e.target.files || [])); e.target.value = ''}}/>
   </>

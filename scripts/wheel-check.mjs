@@ -24,7 +24,7 @@ export async function checkWheel(page) {
   await page.reload()
   await page.waitForFunction(() => {
     const value = JSON.parse(localStorage.getItem('alg.preferences'))
-    return value?.wheel?.theme === 'colorful' && value?.wheel?.shape === 'petals'
+    return value?.wheel?.theme === 'royal' && value?.wheel?.shape === 'squircle'
   })
   // Older settings without a wheel also receive the new design without losing other preferences.
   await page.evaluate(() => {
@@ -33,20 +33,20 @@ export async function checkWheel(page) {
     localStorage.setItem('alg.preferences',JSON.stringify(value))
   })
   await page.reload()
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('alg.preferences'))?.wheel?.theme === 'colorful')
-  await button('تخصيص الدائرة',page).click()
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('alg.preferences'))?.wheel?.theme === 'royal')
+  await button('تخصيص الدائرة والثيمات',page).click()
   const original = await stored()
   assert.equal(original.concurrency,2)
-  assert.equal(original.wheel.theme,'colorful')
-  assert.equal(original.wheel.shape,'petals')
+  assert.equal(original.wheel.theme,'royal')
+  assert.equal(original.wheel.shape,'squircle')
   const themes = editor.locator('.dial-themes button')
-  assert.equal(await themes.count(),8)
+  assert.equal(await themes.count(),12)
   const colors = new Set()
   for (const theme of await themes.all()) {
     await theme.click()
     colors.add(await face.locator('stop').first().getAttribute('stop-color'))
   }
-  assert.equal(colors.size,8)
+  assert.equal(colors.size,12)
   const layouts = new Set()
   for (const name of ['مربعات','حلقة','بتلات']) {
     await click(name); layouts.add(await path())

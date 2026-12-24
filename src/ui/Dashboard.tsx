@@ -5,7 +5,7 @@ import type { CSSProperties } from 'react'
 import { appThemes, type AppThemeId } from '../lib/app-themes'
 import { allTools, categories, quickTools, tools, type Page, type Tool, type Settings } from '../lib/model'
 import type { FormatCategory } from '../lib/format-categories'
-import { FolderArt, Logo, RingIcon, ToolIcon } from './Icons'
+import { Logo, RingIcon, ToolIcon } from './Icons'
 import { ThemeMark } from './WheelFace'
 import { IconButton, Empty, Modal } from './Common'
 import { APP_VERSION } from '../lib/update'
@@ -97,23 +97,15 @@ export function Footer({support, busy, history}: {support: () => void; busy: boo
   </div></footer>
 }
 
-function Ribbons() {
-  return <div className="ribbons" aria-hidden="true">
-    <svg width="100%" height="100%" viewBox="0 0 1200 380" preserveAspectRatio="none">
-      <defs>
-        <linearGradient id="ribbon-ink"><stop stopColor="currentColor" stopOpacity=".64"/><stop offset=".36" stopColor="currentColor" stopOpacity="0"/><stop offset=".64" stopColor="currentColor" stopOpacity="0"/><stop offset="1" stopColor="currentColor" stopOpacity=".66"/></linearGradient>
-      </defs>
-      {Array.from({length: 14}, (_, i) => <path key={i} fill="none" stroke="url(#ribbon-ink)" strokeWidth="1.1"
-        d={`M-60 ${202 - i * 6} C100 ${115 + i * 12} 145 ${398 - i * 5} 480 ${205 + i * 6} L720 ${220 + i * 3} C970 ${390 - i * 5} 1000 ${104 + i * 9} 1260 ${164 + i * 8}`}/>) }
-    </svg>
-  </div>
-}
+const homeToolList = allTools.filter(t => t !== 'convert')
 
 export function Dashboard({ choose, showLink, selectTool, showAll, settings, radial, customize, formats, drag }: {
   choose: (folder?: boolean) => void; showLink: () => void; selectTool: (tool: Tool) => void; showAll: () => void
   settings: Settings; radial: () => void; customize: () => void; formats: () => void; drag: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
+  const [activeCategory, setActiveCategory] = useState<'all' | keyof typeof categories>('all')
+  const [query, setQuery] = useState('')
   const picker = useRef<HTMLDivElement>(null)
   useEffect(() => {
     function close(e: Event) { if (!picker.current?.contains(e.target as Node)) setExpanded(false) }
@@ -122,50 +114,120 @@ export function Dashboard({ choose, showLink, selectTool, showAll, settings, rad
     window.addEventListener('keydown', esc)
     return () => { window.removeEventListener('pointerdown', close); window.removeEventListener('keydown', esc) }
   }, [])
+
+  const normalizedQuery = query.toLowerCase().trim()
+  const filteredTools = homeToolList.filter(t => {
+    const matchesCat = activeCategory === 'all' || tools[t].category === activeCategory
+    if (!matchesCat) return false
+    if (!normalizedQuery) return true
+    return (tools[t].title + ' ' + tools[t].description + ' ' + t).toLowerCase().includes(normalizedQuery)
+  })
+
   return <>
-    <section className={'dropzone' + (drag ? ' is-dragging' : '')} aria-label="منطقة سحب وإفلات الملفات"
+    <section className={'dropzone hero-banner-zone' + (drag ? ' is-dragging' : '')} aria-label="منطقة سحب وإفلات الملفات"
       onClick={e => { if (!(e.target as Element).closest('button, .picker-pop')) choose() }}>
-      <Ribbons/>
-      <svg className="drop-stroke" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="1" y="1" width="100%" height="100%" rx="22"/></svg>
-      <div className="dropzone-copy">
-        <div className="dropzone-kicker"><ShieldCheck size={16}/>ALG-CONVERT · تحويل محلي وآمن</div>
-        <h1>{drag ? 'أفلت الملفات الآن' : 'اسحب وأفلت ملفاتك هنا'}</h1>
-        <p>حوّل أكثر من <button className="formats-link" onClick={formats}>250 صيغة</button> للصور والمستندات والصوت والفيديو — بلا رفع للإنترنت.</p>
+      <img className="hero-banner-png" src="./art/home-banner.png" alt="" aria-hidden="true"/>
+      <div className="hero-banner-scrim" aria-hidden="true"/>
+      <svg className="drop-stroke" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="1" y="1" width="100%" height="100%" rx="26"/></svg>
+
+      <div className="hero-banner-content">
+        <div className="dropzone-copy">
+          <div className="dropzone-kicker"><ShieldCheck size={15}/>ALG-CONVERT · تحويل محلي وآمن 100%</div>
+          <h1>{drag ? 'أفلت الملفات الآن للتحويل' : 'حوّل جميع ملفاتك بسرعة وأمان'}</h1>
+          <p>اسحب وأفلت ملفاتك هنا أو اختر من جهازك لتحويل أكثر من <button className="formats-link" onClick={formats}>250 صيغة</button> للصور والفيديو والصوت والمستندات والبيانات والنماذج ثلاثية الأبعاد — بدون رفع للإنترنت.</p>
+        </div>
+
+        <div className="dropzone-actions hero-actions">
+          <div ref={picker} className="file-picker">
+            <button className="choose-btn" onClick={() => { setExpanded(false); choose() }}><Plus size={20} strokeWidth={2.4}/>اختيار الملفات</button>
+            <button className="choose-menu" onClick={() => setExpanded(value=>!value)} title="خيارات إضافة الملفات" aria-label="خيارات إضافة الملفات" aria-expanded={expanded}><ChevronDown size={18}/></button>
+            {expanded && <motion.div className="picker-pop" initial={{opacity: 0, y: -6}} animate={{opacity: 1, y: 0}} transition={{duration: .14}}>
+              <button onClick={() => { setExpanded(false); choose(true) }}><FolderOpen/>اختيار مجلد</button>
+              <button onClick={() => { setExpanded(false); showLink() }}><Link/>إضافة من رابط</button>
+            </motion.div>}
+          </div>
+          <div className="radial-shortcuts hero-radial-actions">
+            <button className="hero-ghost-btn" onClick={radial} title="تجربة القائمة الدائرية">
+              <RingIcon size={17}/>
+              {settings.radial ? <><span className="desktop-tip">القائمة الدائرية</span><kbd>{settings.shortcut}</kbd><span className="phone-tip">تجربة الدائرة</span></> : 'تجربة الدائرة'}
+            </button>
+            <button className="hero-ghost-btn" onClick={customize} title="تخصيص القائمة الدائرية">
+              <ThemeMark size={18} theme={settings.wheel.theme} appearance={settings.wheel}/>
+              <span>تخصيص الدائرة والثيمات</span>
+            </button>
+            <button className="hero-ghost-btn" type="button" onClick={formats}>
+              <span>استكشف الصيغ</span>
+              <ArrowLeft size={15}/>
+            </button>
+          </div>
+        </div>
       </div>
-      <FolderArt/>
-      <div className="dropzone-actions">
-        <div ref={picker} className="file-picker">
-          <button className="choose-btn" onClick={() => { setExpanded(false); choose() }}><Plus size={22} strokeWidth={2.3}/>اختيار الملفات</button>
-          <button className="choose-menu" onClick={() => setExpanded(value=>!value)} title="خيارات إضافة الملفات" aria-label="خيارات إضافة الملفات" aria-expanded={expanded}><ChevronDown size={18}/></button>
-          {expanded && <motion.div className="picker-pop" initial={{opacity: 0, y: -6}} animate={{opacity: 1, y: 0}} transition={{duration: .14}}>
-            <button onClick={() => { setExpanded(false); choose(true) }}><FolderOpen/>اختيار مجلد</button>
-            <button onClick={() => { setExpanded(false); showLink() }}><Link/>إضافة من رابط</button>
-          </motion.div>}
-        </div>
-        <div className="radial-shortcuts">
-          <button className="radial-tip" onClick={radial} title="تجربة القائمة الدائرية">
-            {settings.radial ? <><span className="desktop-tip">اسحب ملفًا من Explorer مع الاستمرار على</span><kbd>{settings.shortcut}</kbd><span className="desktop-tip">لإظهار الدائرة</span><span className="phone-tip">تجربة الدائرة</span></> : 'تجربة القائمة الدائرية'}
-          </button>
-          <button className="edit-wheel-link" onClick={customize} title="تخصيص القائمة الدائرية"><ThemeMark size={19} theme={settings.wheel.theme} appearance={settings.wheel}/>تخصيص الدائرة</button>
-        </div>
+
+      <div className="hero-banner-stats" aria-hidden="true">
+        <span><strong>+250</strong><small>صيغة مدعومة</small></span>
+        <span><strong>{homeToolList.length}</strong><small>أداة تحويل</small></span>
+        <span><strong>100%</strong><small>معالجة محلية</small></span>
       </div>
     </section>
-    <section className="home-feature-banner" aria-label="تحويل محلي وآمن">
-      <img className="home-feature-art" src="./art/home-banner.png" alt="" aria-hidden="true"/>
-      <div className="home-feature-copy">
-        <span className="home-feature-badge"><ShieldCheck size={15}/>خصوصيتك أولًا</span>
-        <h2>ملفاتك تظل على جهازك</h2>
-        <p>حوّل صورك ومستنداتك بلا رفع إلى الإنترنت.</p>
-        <button className="home-feature-cta" type="button" onClick={formats}>استكشف الصيغ<ArrowLeft size={16}/></button>
-      </div>
-    </section>
+
     <section className="home-section">
-      <div className="section-heading"><h2>أدوات سريعة</h2><button className="text-link" onClick={showAll}>جميع الأدوات<ArrowLeft size={17}/></button></div>
+      <div className="section-heading">
+        <div>
+          <h2>الأكثر استخدامًا</h2>
+          <p className="section-sub">وصول سريع لأدوات التحويل اليومية</p>
+        </div>
+        <button className="text-link" onClick={showAll}>عرض القائمة الكاملة<ArrowLeft size={16}/></button>
+      </div>
       <div className="quick-grid">
-        {quickTools.map((t, i) => <button key={t} className="quick-tool" onClick={() => selectTool(t)} style={{animationDelay: `${i * 36}ms`}}>
+        {quickTools.map((t, i) => <button key={t} className="quick-tool" onClick={() => selectTool(t)} style={{animationDelay: `${i * 32}ms`}}>
           <ToolIcon tool={t}/><span>{tools[t].title}</span>
         </button>)}
       </div>
+    </section>
+
+    <section className="home-section converters-hub">
+      <div className="section-heading converters-heading">
+        <div>
+          <h2>جميع أنواع المحولات والأدوات</h2>
+          <p className="section-sub">اختر الفئة أو ابحث عن الأداة المناسبة لملفاتك</p>
+        </div>
+        <label className="search-box converters-search">
+          <Search size={17}/>
+          <input type="search" value={query} placeholder="ابحث عن محول (PDF، فيديو، OCR، 3D...)" onChange={e => setQuery(e.target.value)}/>
+        </label>
+      </div>
+
+      <div className="category-tabs" role="tablist" aria-label="تصفية المحولات حسب الفئة">
+        <button type="button" role="tab" aria-selected={activeCategory === 'all'} onClick={() => setActiveCategory('all')}>
+          الكل <span>{homeToolList.length}</span>
+        </button>
+        {(Object.keys(categories) as (keyof typeof categories)[]).map(cat => {
+          const count = homeToolList.filter(t => tools[t].category === cat).length
+          return <button key={cat} type="button" role="tab" aria-selected={activeCategory === cat} onClick={() => setActiveCategory(cat)}>
+            {categories[cat]} <span>{count}</span>
+          </button>
+        })}
+      </div>
+
+      {filteredTools.length > 0 ? (
+        <div className="all-converters-grid">
+          {filteredTools.map(t => (
+            <button key={t} type="button" className="converter-card" onClick={() => selectTool(t)}>
+              <div className="converter-card-icon"><ToolIcon tool={t} size={42}/></div>
+              <div className="converter-card-body">
+                <div className="converter-card-head">
+                  <strong>{tools[t].title}</strong>
+                  <ArrowUpLeft size={15} className="converter-arrow"/>
+                </div>
+                <p>{tools[t].description}</p>
+                <span className="converter-cat-tag">{categories[tools[t].category]}</span>
+              </div>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <Empty icon={<Search/>} title="لا توجد محولات مطابقة للبحث"/>
+      )}
     </section>
   </>
 }

@@ -106,6 +106,7 @@ export function WheelFace({appearance: v, dark, items, more, source, onChoose, t
       </linearGradient>
     </defs>
     <g className="dial-motion">
+      {!compact && <circle className="dial-aura-ring" cx="180" cy="180" r="168" fill="none" stroke={palette.accent} strokeOpacity=".12" strokeWidth="1.2" strokeDasharray="3 7"/>}
       <g className="dial-parts">
         {parts.map(({d,x,y,dx,dy,color}, i) => {
           const item = items?.[i]
@@ -126,7 +127,7 @@ export function WheelFace({appearance: v, dark, items, more, source, onChoose, t
             {interactive && <path className="sector-target" d={d} fill="transparent"/>}
             <g className="sector-motion" pointerEvents="none">
               <g className="sector-content" color={palette.label}>
-                <path d={d} className="sector-fill" fill={`url(#${id}-s${color})`} stroke={palette.label} strokeOpacity=".28" strokeWidth=".8"/>
+                <path d={d} className="sector-fill" fill={`url(#${id}-s${color})`} stroke={palette.label} strokeOpacity=".34" strokeWidth=".9"/>
                 {item && !compact && <g transform={`translate(${x} ${y}) scale(${scale})`}>
                   <path d={wheelIcons[item.icon] || wheelIcons.other} transform="translate(-10.8 -21.2) scale(.9)" stroke="currentColor" fill="none" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round"/>
                   <text x="0" y="17" textAnchor="middle" fill="currentColor" fontSize={label.length > 5 ? 12 : 14} direction={/[\u0600-\u06ff]/.test(label) ? 'rtl' : 'ltr'}>{label}</text>
@@ -139,7 +140,8 @@ export function WheelFace({appearance: v, dark, items, more, source, onChoose, t
       <g className="dial-hub" role={!working && toggle ? 'button' : undefined} tabIndex={!working && toggle ? 0 : undefined}
         aria-label={!working && toggle ? 'تبديل الصيغ والأدوات' : undefined} onDragEnter={() => setHover(undefined)}
         onClick={working ? undefined : toggle} onKeyDown={e => { if (!working && (e.key === 'Enter' || e.key === ' ')) {e.preventDefault(); toggle?.()} }}>
-        <circle className="hub-surface" cx="180" cy="180" r={hub} fill={palette.surface} stroke={palette.highlight} strokeOpacity=".35"/>
+        <circle className="hub-surface" cx="180" cy="180" r={hub} fill={palette.surface} stroke={palette.accent} strokeOpacity=".22" strokeWidth="1.5"/>
+        {!compact && <circle cx="180" cy="180" r={Math.max(12, hub-5)} fill="none" stroke={palette.highlight} strokeOpacity=".25" strokeWidth="1"/>}
         {working ? <g pointerEvents="none">
           <circle cx="180" cy="180" r={hub-6} fill="none" stroke={palette.accent} strokeOpacity=".13" strokeWidth="5"/>
           <circle cx="180" cy="180" r={hub-6} pathLength="100" className="hub-progress" transform="rotate(-90 180 180)" fill="none" stroke={palette.accent} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${progress} 100`}/>

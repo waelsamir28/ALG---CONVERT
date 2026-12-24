@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { BoxSelect, Check, Circle, Eye, Grid2X2, Play, RefreshCw, RotateCcw, SlidersHorizontal, Sparkles, Square } from 'lucide-react'
 import { useReducedMotion } from 'framer-motion'
 import type { Preset, Settings } from '../lib/model'
-import { easing, effects, entrances, ranges, shapes, themeKeys, themes, wheelDefaults, wheelGeometry, wheelPalette, type WheelMetric, type WheelStyle } from '../lib/wheel'
+import { easing, effects, entrances, ranges, shapes, themeKeys, themes, wheelDefaults, wheelGeometry, wheelPalette, wheelPresets, type WheelMetric, type WheelStyle } from '../lib/wheel'
 import { Modal, Select, Switch } from './Common'
 import { RingIcon } from './Icons'
 import { menuItems, ThemeMark, WheelFace } from './WheelFace'
@@ -80,7 +80,18 @@ export function WheelEditor({rank, settings, presets, close, save}: {
             <button aria-pressed={draft.mode==='glass'} onClick={()=>{update({mode:'glass'});replay()}}><Grid2X2 size={18}/>أزرار زجاجية</button>
           </div>
         </div>
-        <h3>ثيم القائمة</h3>
+        <h3>ثيمات جاهزة للدائرة</h3>
+        <div className="dial-presets" role="group" aria-label="ثيمات جاهزة للدائرة">
+          {wheelPresets.map(preset => {
+            const previewStyle: WheelStyle = { ...wheelDefaults, ...preset.style }
+            const active = draft.theme === previewStyle.theme && draft.shape === previewStyle.shape
+            return <button key={preset.id} type="button" aria-pressed={active} title={preset.description} onClick={() => { update(preset.style); replay() }}>
+              <ThemeMark theme={previewStyle.theme} size={34} appearance={previewStyle}/>
+              <span>{preset.name}</span>
+            </button>
+          })}
+        </div>
+        <h3>ألوان القائمة</h3>
         <div className="dial-themes" role="group" aria-label="ثيم الدائرة">
           {themeKeys.map(key => <button key={key} aria-pressed={draft.theme === key} onClick={() => {update({theme:key});replay()}}>
             <ThemeMark theme={key}/><span>{themes[key].name}</span>
