@@ -114,7 +114,7 @@ export function ThemePage({ settings, change, customize }: { settings: Settings;
       <div className="theme-preview surface">
         <div>
           <h3>تأثيرات الحركة والأشكال المتقدمة</h3>
-          <p className="muted">تحكّم في السماكة والزوايا وسرعة الحركة وأكثر من 17 شكلًا مختلفًا للدائرة.</p>
+          <p className="muted">تحكّم في السماكة والزوايا وسرعة الحركة و17 شكلًا مختلفًا للدائرة.</p>
         </div>
         <button className="secondary" onClick={customize}>
           <SlidersHorizontal size={16} />

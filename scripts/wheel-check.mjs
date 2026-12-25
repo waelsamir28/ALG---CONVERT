@@ -125,7 +125,7 @@ export async function checkWheel(page) {
   await page.setViewportSize({width:1350,height:820})
   await navigate('الرئيسية')
   assert.deepEqual(await stored(),after)
-  console.log('Passed: 8 wheel themes, 3 layouts, curvature, animations, desktop/mobile preview, migration, persistence and cancellation.')
+  console.log('Passed: 12 wheel themes, 3 layouts, curvature, animations, desktop/mobile preview, migration, persistence and cancellation.')
 }
 
 
