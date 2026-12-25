@@ -112,7 +112,7 @@ export function WheelEditor({rank, settings, presets, close, save}: {
             <div className="dial-grid">
               {metric('size','حجم الدائرة',' px')}{metric('thickness','سماكة الحلقة','%')}
               {metric('rounding','استدارة الزوايا','%')}{metric('gap','تباعد القطاعات',' px')}
-              {metric('bend',draft.shape === 'tiles' ? 'ميل المربعات' : 'انحناء القطاعات','°')}{metric('angle','زاوية البداية','°')}
+              {metric('bend',['tiles','rounded','squircle','capsules'].includes(draft.shape) ? 'ميل القطاعات' : 'انحناء القطاعات','°')}{metric('angle','زاوية البداية','°')}
             </div>
           </>:<>
             <div className="dial-choice glass-shape-choice" role="group" aria-label="شكل الأزرار الزجاجية">

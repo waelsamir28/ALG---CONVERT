@@ -69,7 +69,7 @@ export const themeKeys = Object.keys(themes) as WheelStyle['theme'][]
 export function wheelPreferences(saved?: Partial<WheelStyle>): WheelStyle {
   const style = {...wheelDefaults}
   if (!saved) return style
-  // Upgrade an untouched default wheel to the newly selected colorful petal design,
+  // Upgrade an untouched default wheel to the current royal squircle design,
   // while keeping every preference that the user has customized.
   const keys = Object.keys(previousWheelDefaults) as (keyof typeof previousWheelDefaults)[]
   if (keys.every(key => saved[key] === previousWheelDefaults[key])) return style
